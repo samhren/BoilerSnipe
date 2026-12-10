@@ -1,7 +1,6 @@
-from pydantic import BaseModel, EmailStr, validator
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from typing import Optional, List
 from datetime import datetime
-import re
 
 
 # User Schemas
@@ -9,7 +8,8 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
 
-    @validator('password')
+    @field_validator('password')
+    @classmethod
     def validate_password(cls, v):
         if len(v) < 8:
             raise ValueError('Password must be at least 8 characters')
@@ -22,8 +22,7 @@ class UserResponse(BaseModel):
     is_active: bool
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class Token(BaseModel):
@@ -56,22 +55,22 @@ class CourseBase(BaseModel):
 
 class CourseResponse(CourseBase):
     id: int
-    seats_available: int
+    seats_enrolled: int
     seats_capacity: int
     seats_remaining: int
     last_checked: Optional[datetime]
     created_at: datetime
 
-    # A cancelled or removed section. `is_listed` goes False once Purdue has
-    # answered several consecutive times with "No detailed class info", and
+    # A cancelled or removed section. `is_listed` goes False once Banner has
+    # reported the CRN missing several consecutive times, or the inventory no
+    # longer lists it, and
     # `delisted_at` records when. The client needs both so it can badge the
     # section and date the last-known seat numbers instead of presenting them
     # as live.
     is_listed: bool = True
     delisted_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CourseSearch(BaseModel):
@@ -100,8 +99,7 @@ class TrackResponse(BaseModel):
     is_active: bool
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TrackUpdate(BaseModel):
@@ -161,8 +159,7 @@ class GradeDistributionBase(BaseModel):
     grade_pi: Optional[float] = None
     grade_si: Optional[float] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class GradeDistributionResponse(GradeDistributionBase):

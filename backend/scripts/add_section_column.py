@@ -1,12 +1,11 @@
 
 import logging
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from app.database import engine
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-from sqlalchemy import inspect, text
 
 def migrate_section_column():
     """

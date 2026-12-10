@@ -30,7 +30,7 @@ class User(Base):
 
 
 class Course(Base):
-    """Course information scraped from Purdue"""
+    """A section from Purdue's Banner 9 class search"""
     __tablename__ = "courses"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -46,19 +46,22 @@ class Course(Base):
     section = Column(String)  # e.g., "003" or "L15"
     is_listed = Column(Boolean, default=True, nullable=False)
 
-    # Cancelled/removed sections. Purdue answers a dead CRN with a ~7 KB page
-    # reading "No detailed class info" instead of the usual 13-16 KB page with
-    # a Registration Availability table. That looks identical to a parse bug,
-    # so before this existed a cancelled section just went quiet forever while
-    # the UI kept showing its last seat numbers as though they were live.
-    # `section_gone_streak` counts consecutive such reads; the section is only
-    # delisted once the streak clears SNIPER_SECTION_GONE_THRESHOLD, because
-    # Banner serves that page transiently.
+    # Cancelled/removed sections. A valid Banner search session that finds no
+    # such CRN is a cancellation signal, but one read is not proof, so
+    # `section_gone_streak` counts consecutive such reads and the section is
+    # only delisted once the streak clears SNIPER_SECTION_GONE_THRESHOLD.
+    # Before this existed (on Banner 8, whose dead-CRN page looked identical to
+    # a parse bug) a cancelled section went quiet forever while the UI kept
+    # showing its last seat numbers as though they were live.
     section_gone_streak = Column(Integer, default=0, nullable=False)
     delisted_at = Column(DateTime(timezone=True), nullable=True)
 
-    # Seat information (updated by sniper)
-    seats_available = Column(Integer, default=0)
+    # Seat information, written by the sniper and the inventory.
+    #   seats_capacity  - Banner maximumEnrollment
+    #   seats_enrolled  - Banner enrollment (students registered)
+    #   seats_remaining - seats a student can take: Banner seatsAvailable,
+    #                     capped by crossListAvailable for cross-listed sections
+    seats_enrolled = Column(Integer, default=0)
     seats_capacity = Column(Integer, default=0)
     seats_remaining = Column(Integer, default=0)
 

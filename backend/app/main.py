@@ -1,11 +1,12 @@
 from fastapi import FastAPI, Depends, HTTPException, status, Request, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import or_, and_, func
+from fastapi.responses import JSONResponse
+from sqlalchemy import or_, and_
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy.orm import Session
-from typing import List
-from datetime import timedelta, datetime
-import concurrent.futures
+from typing import List, Optional
+from datetime import timedelta
+from contextlib import asynccontextmanager
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -15,14 +16,26 @@ from . import models, schemas, auth
 from .config import settings
 from workers.notifier import send_welcome_email
 from .migrate import migrate
+from .health import compute_sniper_health
+from .terms import get_term_state
 
 # Rate limiter
 limiter = Limiter(key_func=get_remote_address)
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Initialize the database on startup."""
+    init_db()
+    migrate()
+    yield
+
+
 app = FastAPI(
     title="BoilerSnipe API",
     description="Track Purdue course seat availability and get notified instantly",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 # Add rate limiter to app state
@@ -54,13 +67,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
-
-
-@app.on_event("startup")
-async def startup_event():
-    """Initialize database on startup"""
-    init_db()
-    migrate()
 
 
 # Authentication Endpoints
@@ -179,10 +185,11 @@ def get_current_user_info(current_user: models.User = Depends(auth.get_current_u
 def search_courses(
     request: Request,
     query: str = "",
-    term_code: str = settings.CURRENT_TERM_CODE,
+    term_code: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """Search courses in the database"""
+    """Search courses in the database, in the current term unless one is given"""
+    term_code = term_code or get_term_state(db).current_code
     courses_query = db.query(models.Course).filter(models.Course.is_listed == True)
 
     if term_code:
@@ -230,7 +237,7 @@ def search_courses(
         if not has_active_tracks:
             # Set placeholder values for untracked courses
             course.seats_capacity = 999
-            course.seats_available = 999
+            course.seats_enrolled = 999
             course.seats_remaining = 999
 
     return courses
@@ -239,7 +246,7 @@ def search_courses(
 @app.get("/api/courses/{crn}", response_model=schemas.CourseResponse)
 def get_course_by_crn(
     crn: str,
-    term_code: str = settings.CURRENT_TERM_CODE,
+    term_code: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     """Get a specific course by CRN.
@@ -247,6 +254,7 @@ def get_course_by_crn(
     Delisted sections are returned rather than 404'd: a client that has one
     tracked needs to see the cancellation, not a missing course.
     """
+    term_code = term_code or get_term_state(db).current_code
     course = db.query(models.Course).filter(
         models.Course.crn == crn,
         models.Course.term_code == term_code,
@@ -260,7 +268,7 @@ def get_course_by_crn(
     if not has_active_tracks:
         # Set placeholder values for untracked courses
         course.seats_capacity = 999
-        course.seats_available = 999
+        course.seats_enrolled = 999
         course.seats_remaining = 999
 
     return course
@@ -385,11 +393,11 @@ def create_track(
     if not course:
         raise HTTPException(status_code=404, detail="Course not found. Course may need to be added to inventory first.")
 
-    # Check track limit
+    # Check track limit, per term
     track_count = db.query(models.Track).join(models.Course).filter(
         models.Track.user_id == current_user.id,
         models.Track.is_active == True,
-        models.Course.term_code == settings.CURRENT_TERM_CODE,
+        models.Course.term_code == course.term_code,
         models.Course.is_listed == True
     ).count()
 
@@ -402,11 +410,15 @@ def create_track(
         models.Track.course_id == course.id
     ).first()
 
+    # The API never calls Purdue itself; that would bypass the worker's pacer.
+    # The worker checks never-checked courses first and treats a track's first
+    # reading as a baseline (`last_checked` is None), so neither a new nor a
+    # reactivated track can fire a false "seat open" from a stale count.
     if existing_track:
         if not existing_track.is_active:
             existing_track.is_active = True
-            # Reset last_seats to current value to prevent false notifications
             existing_track.last_seats = course.seats_remaining
+            existing_track.last_checked = None
             existing_track.notify_on_open = track_data.notify_on_open
             existing_track.notify_on_close = track_data.notify_on_close
             db.commit()
@@ -414,61 +426,17 @@ def create_track(
             return existing_track
         raise HTTPException(status_code=400, detail="Already tracking this course")
 
-    # Create new track
     new_track = models.Track(
         user_id=current_user.id,
         course_id=course.id,
         notify_on_open=track_data.notify_on_open,
         notify_on_close=track_data.notify_on_close,
-        last_status="closed",
+        last_status="open" if (course.seats_remaining or 0) > 0 else "closed",
         last_seats=course.seats_remaining
     )
     db.add(new_track)
     db.commit()
     db.refresh(new_track)
-
-    # If course hasn't been checked recently (older than 15 mins) or is new, trigger check
-    is_stale = False
-    if not course.last_checked:
-        is_stale = True
-    else:
-        # Check if older than 15 minutes
-        time_diff = datetime.now(course.last_checked.tzinfo) - course.last_checked
-        if time_diff.total_seconds() > 900:  # 15 minutes
-            is_stale = True
-
-    if is_stale:
-        try:
-            from workers.sniper import SeatSniper
-            # Run sniper check
-            sniper = SeatSniper()
-            result = sniper.check_seat_availability(course.crn, course.term_code)
-
-            if result.ok:
-                seat_data = result.data
-                # Update course in our session
-                course.seats_capacity = seat_data['seats_capacity']
-                course.seats_available = seat_data['seats_available']
-                course.seats_remaining = seat_data['seats_remaining']
-                course.last_checked = seat_data['last_checked']
-                
-                # Also update track's last_seats to prevent false notification
-                new_track.last_seats = seat_data['seats_remaining']
-                
-                db.commit()
-            
-            else:
-                print(
-                    f"Seat check for new track on CRN {course.crn} returned "
-                    f"{result.status.value}: {result.detail}"
-                )
-
-            sniper.close()
-            db.refresh(course)
-            db.refresh(new_track)
-        except Exception as e:
-            print(f"Failed to check seats for new track: {e}")
-
     return new_track
 
 
@@ -477,17 +445,18 @@ def get_my_tracks(
     current_user: models.User = Depends(auth.get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get active tracks for the current term, cancelled sections included.
+    """Get active tracks in every open term, cancelled sections included.
 
     Delisted courses stay in this list on purpose. The sniper has stopped
     checking them, so hiding them would make a tracked course vanish with no
     explanation; the response carries `is_listed` and `delisted_at` so the
     client can badge it and stop presenting its last seat count as live.
     """
+    term_codes = get_term_state(db).checked_term_codes
     tracks = db.query(models.Track).join(models.Course).filter(
         models.Track.user_id == current_user.id,
         models.Track.is_active == True,
-        models.Course.term_code == settings.CURRENT_TERM_CODE,
+        models.Course.term_code.in_(term_codes),
     ).all()
     return tracks
 
@@ -541,97 +510,38 @@ def delete_track(
     return None
 
 
-# Health check
-#
-# Floor on the staleness budget, so a small tracked list does not produce an
-# unreasonably tight threshold that flaps on one backed-off stretch.
-STALENESS_FLOOR_SECONDS = 600.0
+# Term
+@app.get("/api/term")
+def get_current_term(db: Session = Depends(get_db)):
+    """The current term (default for search and the UI) and the open terms."""
+    return get_term_state(db).as_dict()
 
 
+# Health checks
 @app.get("/api/health")
 def health_check(db: Session = Depends(get_db)):
-    """Health check endpoint.
+    """Liveness. Always 200 while the API can serve requests.
 
-    The API and worker run as separate processes, so the shared database is the
-    only place the sniper's progress is visible from here.
-
-    The number that matters is the *oldest* successful check across tracked
-    courses, not the newest. A newest-check age of 20 seconds is compatible
-    with a queue that has starved half its courses for an hour; the oldest age
-    is exactly the "how out of date could my seat count be" that a user
-    experiences, and it is the signal that would have surfaced the 2026-08-25
-    outage within minutes instead of a day.
+    The deploy's container healthcheck and the frontend's `depends_on` use
+    this, so it must not fail just because Purdue is down. The sniper's
+    verdict is included for information; monitor `/api/health/sniper` to be
+    alerted on it.
     """
-    rows = db.query(models.Course, func.min(models.Track.created_at)).join(
-        models.Track, models.Track.course_id == models.Course.id
-    ).filter(
-        models.Track.is_active == True,
-        models.Course.term_code == settings.CURRENT_TERM_CODE,
-        models.Course.is_listed == True,
-    ).group_by(models.Course.id).all()
-
-    tracked_courses = [course for course, _ in rows]
-
-    newest = None
-    oldest = None
-    never_checked = 0
-    never_checked_overdue = 0
-    for course, tracked_since in rows:
-        if course.last_checked is None:
-            never_checked += 1
-            # Only a course that has been tracked long enough to have been
-            # reached counts against health. A track created a minute ago has
-            # not been starved; CRN 24805, tracked for weeks and never once
-            # checked, had been.
-            if tracked_since is not None:
-                tracked_age = (datetime.now(tracked_since.tzinfo) - tracked_since).total_seconds()
-                if tracked_age > STALENESS_FLOOR_SECONDS:
-                    never_checked_overdue += 1
-            continue
-        if newest is None or course.last_checked > newest:
-            newest = course.last_checked
-        if oldest is None or course.last_checked < oldest:
-            oldest = course.last_checked
-
-    def age_of(moment):
-        if moment is None:
-            return None
-        return max(0.0, (datetime.now(moment.tzinfo) - moment).total_seconds())
-
-    newest_age = age_of(newest)
-    oldest_age = age_of(oldest)
-
-    # A full sweep at the pacer's floor rate takes roughly one request per
-    # course, so scale the staleness budget to how many courses are tracked and
-    # allow two sweeps before calling it stale. That keeps the signal from
-    # flapping on one slow or backed-off stretch while still tightening
-    # automatically as the tracked list grows.
-    expected_sweep_seconds = len(tracked_courses) / max(0.01, settings.SNIPER_PACER_MIN_RATE)
-    stale_after = max(STALENESS_FLOOR_SECONDS, expected_sweep_seconds * 2)
-
-    # A course tracked long enough to have been reached but never successfully
-    # checked is unmonitored, which is the exact condition CRN 24805 sat in for
-    # weeks. It is as much a failure as a stale one.
-    sniper_healthy = (
-        not tracked_courses
-        or (
-            never_checked_overdue == 0
-            and (oldest_age is None or oldest_age <= stale_after)
-        )
-    )
-
     return {
         "status": "healthy",
         "service": "boilersnipe",
-        "sniper": {
-            "healthy": sniper_healthy,
-            "tracked_courses": len(tracked_courses),
-            "never_checked": never_checked,
-            "never_checked_overdue": never_checked_overdue,
-            "last_successful_check": newest.isoformat() if newest else None,
-            "last_successful_check_age_seconds": newest_age,
-            "oldest_successful_check": oldest.isoformat() if oldest else None,
-            "oldest_successful_check_age_seconds": oldest_age,
-            "stale_after_seconds": stale_after,
-        },
+        "sniper": compute_sniper_health(db),
     }
+
+
+@app.get("/api/health/sniper")
+def sniper_health_check(db: Session = Depends(get_db)):
+    """Whether the seat sniper is working: 200 if so, 503 with details if not.
+
+    Point an uptime monitor here. See `app.health` for what counts.
+    """
+    health = compute_sniper_health(db)
+    return JSONResponse(
+        status_code=status.HTTP_200_OK if health["healthy"] else status.HTTP_503_SERVICE_UNAVAILABLE,
+        content=health,
+    )

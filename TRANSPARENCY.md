@@ -15,24 +15,35 @@ It is free to use, it is not a business, and there are no plans to charge for it
 
 ## What data we access
 
-We read publicly available course pages from Purdue's self-service scheduling system at `selfservice.mypurdue.purdue.edu`.
-These pages are served to anyone on the internet without logging in.
+We read Purdue's public "Browse Classes" class search (Banner 9) at `apps.mypurdue.purdue.edu/StudentRegistrationSsb`.
+It is served to anyone on the internet without logging in.
+Until Purdue retired them on 2026-10-10 we read the equivalent Banner 8 pages at `selfservice.mypurdue.purdue.edu`.
 
-From those pages we read only:
+We call only these endpoints, the same ones the public class search page uses:
 
-- The course listing: CRN, course code, title, instructor, meeting time, section
-- The "Registration Availability" table: seat capacity, seats taken, seats remaining
+- `classSearch/getTerms` to learn which terms exist and which are still open
+- `term/search` to start an anonymous search session for a term
+- `classSearch/resetDataForm` to clear the previous search in that session
+- `searchResults/searchResults` to look up one CRN, or one subject's sections
 
-We do not read, store, or transmit any personal information about any student from Purdue's systems, because none is present on the pages we read.
+From the results we keep only:
+
+- The course listing: CRN, course code, title, instructor name, meeting time and days, section, schedule type
+- Seat counts: capacity, enrolled, seats available, and the cross-list pool's seats available
+
+We do not read, store, or transmit any personal information about any student from Purdue's systems, because none is present in the results we read.
 
 ## How often we request pages
 
-- **Seat checks** run continuously, but rate-limited to under one request per second, and only for course sections that at least one signed-in user is actively tracking.
+- **Seat checks** run continuously, but only for course sections that at least one signed-in user is actively tracking.
   We do not poll the full catalog for seat counts.
-  A single adaptive pacer governs every outbound request: it starts below the rate your servers allow, backs off multiplicatively the moment we see a throttle response, and only creeps back up after a long clean run.
-  If your limits change, we converge on the new ones without a code change on our side.
+  One seat check is two requests (clear the previous search, then search for the CRN).
+  A single adaptive pacer governs every outbound request, seat checks and course listings alike: it starts at 0.5 requests per second, never exceeds 0.9, backs off multiplicatively the moment we see a throttle response, and only creeps back up after a long clean run.
+  We have not measured your rate limit and will not probe it.
+  If we start receiving errors we cannot understand, the worker stops contacting Purdue and retries once every 15 minutes.
   See `backend/workers/sniper.py` and the `SNIPER_PACER_*` settings.
-- **Course listings** for the current term are collected when the background worker starts, and optionally on a weekly schedule, to keep search results current.
+- **The term list** is read when the background worker starts and every six hours, one request each time.
+- **Course listings** for the current term are collected one subject at a time, up to 500 sections per request, when the current term changes and optionally on a weekly schedule, to keep search results current.
   See `backend/workers/inventory_scraper.py` and the `INVENTORY_CRON` setting.
 
 ## How to identify our traffic
@@ -44,7 +55,7 @@ They are sent with this user agent:
 BoilerSnipe/1.0 (+https://boilersnipe.com/about; contact@boilersnipe.com)
 ```
 
-This is set in one place, `USER_AGENT` in `backend/app/config.py`, and is used by both the seat checker and the inventory scraper.
+This is set in one place, `USER_AGENT` in `backend/app/config.py`, and is used for every request to Purdue.
 
 ## What we never do
 

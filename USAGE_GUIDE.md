@@ -44,9 +44,10 @@ source venv/bin/activate
 python -m workers.scheduler
 ```
 
-This runs both background jobs:
+This runs all background work:
 
-- **Inventory Scraper**: weekly on Sunday at 2 AM (`INVENTORY_CRON`)
+- **Term resolution**: on startup and every `TERM_REFRESH_HOURS`, picks the current term from Purdue's term list and scrapes the inventory when it changes
+- **Inventory Scraper**: optionally weekly on Sunday at 2 AM (`INVENTORY_CRON`)
 - **Seat Sniper**: a continuous walk of the tracked-course queue, paced by `SNIPER_PACER_*`
 
 ---
@@ -55,16 +56,13 @@ This runs both background jobs:
 
 ### Inventory Scraper
 
-Populates the database with course sections from Purdue's schedule of classes.
-It drives Selenium, so it needs Chrome and ChromeDriver, and it is slow.
+Populates the database with course sections from Purdue's Banner 9 class search, one subject at a time, for the current term.
+It uses plain JSON requests, paced like the sniper, so a full run over every subject takes a while.
 
 ```bash
 cd backend
 source venv/bin/activate
 python -m workers.inventory_scraper
-
-# Watch it work, for debugging
-python -m workers.inventory_scraper --visible
 ```
 
 Scraped subjects come from the `INVENTORY_SUBJECTS` environment variable.
@@ -76,8 +74,8 @@ INVENTORY_SUBJECTS=CS,MA,STAT
 
 ### Seat Sniper
 
-Checks seat counts for actively tracked courses only, using plain HTTP requests rather than Selenium.
-That is why it can run every few minutes without hammering Purdue.
+Checks seat counts for actively tracked courses only, in every open Fall or Spring term, one CRN per check.
+Courses that have never been checked go first, so a new track gets its first reading within seconds.
 
 ```bash
 cd backend
@@ -127,7 +125,7 @@ Search accepts several formats:
 - CRN: `22126`
 - Title: `Linear Algebra`
 
-Results are scoped to the current term (`CURRENT_TERM_CODE`).
+Results are scoped to the current term, which the worker picks automatically (see Term below).
 
 ### Track a course
 
@@ -157,24 +155,38 @@ The seat sniper is not on a schedule. It walks the tracked-course queue
 continuously, and an AIMD pacer decides how fast:
 
 ```env
-SNIPER_PACER_START_RATE=0.75       # Requests per second to start at
-SNIPER_PACER_MIN_RATE=0.30         # Floor, never backs off below this
-SNIPER_PACER_MAX_RATE=0.90         # Ceiling, never climbs above this
-SNIPER_PACER_RECOVERY_SECONDS=12   # Idle pause after Purdue throttles us
+SNIPER_PACER_START_RATE=0.5        # Requests per second to start at
+SNIPER_PACER_MIN_RATE=0.2          # Floor, never backs off below this
+SNIPER_PACER_MAX_RATE=0.9          # Ceiling, never climbs above this
+SNIPER_PACER_RECOVERY_SECONDS=15   # Idle pause after Purdue throttles us
 SNIPER_COURSE_REFRESH_SECONDS=300  # How often the tracked-course queue reloads
 ```
 
 Be conservative with `SNIPER_PACER_MAX_RATE`.
 It directly bounds request volume against Purdue's servers.
-Purdue's measured ceiling is ~90 requests per ~95 seconds per IP, so the 0.90
-default leaves deliberate headroom.
+The Banner 9 host's rate limit is undocumented and unmeasured, and every request counts (a seat check is two).
 
 ### Term
 
+Leave these empty and the worker picks the term itself:
+
 ```env
-CURRENT_TERM_CODE=202710
-CURRENT_TERM_NAME=Fall 2026
+CURRENT_TERM_CODE=
+CURRENT_TERM_NAME=
 ```
+
+The current term is the newest Fall or Spring term on Purdue's term list that is not marked "View Only".
+Summer and short sessions such as Winter are ignored.
+The sniper checks tracks in every open Fall or Spring term, so Fall tracks keep working while Spring is current, until Purdue makes Fall View Only.
+Set `CURRENT_TERM_CODE` only to override the automatic choice.
+`GET /api/term` shows what was picked.
+
+### Monitoring and alerts
+
+- `GET /api/health` is a liveness check and always answers 200 while the API is up.
+- `GET /api/health/sniper` answers 503, with the reasons, when the sniper is not keeping tracked seat counts fresh or the worker heartbeat is stale.
+- `ALERT_EMAIL` gets one email when the sniper stops functioning and one when it recovers.
+- `HEALTHCHECK_PING_URL` is pinged after every healthy sniper segment, as a dead-man's switch.
 
 ---
 
@@ -233,10 +245,10 @@ Newly added origins can take a few hours to propagate.
 `SECRET_KEY` changed between the token being issued and validated.
 Rotating it invalidates all existing sessions, and the Backend and Workers services must share the same value.
 
-### Scraper timing out
+### Inventory or seat checks failing
 
-Run with `--visible` to watch the browser.
-Confirm ChromeDriver matches your installed Chrome version, and that Purdue's site is reachable.
+Check the worker log for `BLOCKED`, `PARSE FAILED` or `SYSTEMIC FAILURE` lines, and `GET /api/health/sniper` for the reasons.
+`PARSE FAILED` in a row usually means Purdue changed the class search, which is what happened to Banner 8 on 2026-10-10.
 
 ---
 
@@ -244,4 +256,4 @@ Confirm ChromeDriver matches your installed Chrome version, and that Purdue's si
 
 - Track courses that are already full. The sniper exists to tell you the moment one frees up.
 - Act fast on a notification. Popular sections refill in minutes.
-- Watch the scheduler output to confirm checks are actually running on schedule.
+- Watch the scheduler output, or `/api/health/sniper`, to confirm checks are actually running.

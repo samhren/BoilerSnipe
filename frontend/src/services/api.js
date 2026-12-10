@@ -61,6 +61,11 @@ export const coursesAPI = {
   }),
 };
 
+// Term API - the current term is picked automatically by the backend
+export const termAPI = {
+  getCurrent: () => api.get('/api/term'),
+};
+
 // Tracks API
 export const tracksAPI = {
   create: (trackData) => api.post('/api/tracks', trackData),
