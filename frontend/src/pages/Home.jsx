@@ -2,7 +2,59 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { termAPI } from '../services/api';
+import SeatBlock from '../components/SeatBlock';
+import DayStrip from '../components/DayStrip';
+import Icon from '../components/Icon';
 
+// Illustrative only; labeled "Example" on the page.
+const EXAMPLE_SEATS = { kind: 'limited', label: '3 left', remaining: 3 };
+const EXAMPLE_GRADES = [
+  ['A', 0.34], ['B', 0.31], ['C', 0.19], ['D', 0.06], ['F', 0.04], ['W', 0.06],
+];
+
+const ExampleTicket = () => (
+  <div className="w-full max-w-sm rounded-xl border border-line bg-surface text-ink shadow-[0_18px_50px_rgb(0_0_0/0.12)] dark:shadow-[0_24px_60px_rgb(0_0_0/0.45)]">
+    <div className="flex items-end justify-between px-5 pb-3 pt-4">
+      <div>
+        <div className="font-cond text-label font-semibold uppercase text-limited">3 seats left</div>
+        <div className="font-cond text-5xl font-bold leading-none">
+          3<span className="text-lg font-medium text-faint"> / 120 seats</span>
+        </div>
+      </div>
+      <span className="rounded border border-line-strong px-1.5 py-0.5 font-cond text-label font-semibold uppercase text-faint">
+        Example
+      </span>
+    </div>
+    <div className="px-5 pb-4">
+      <SeatBlock state={EXAMPLE_SEATS} capacity={120} />
+    </div>
+    <div className="border-t border-line px-5 py-4">
+      <div className="font-cond text-2xl font-semibold">CS 25200</div>
+      <div className="text-sm text-ink-2">Lecture · Systems Programming</div>
+      <div className="mt-3 flex items-center gap-4 border-y border-line py-2.5">
+        <DayStrip days="MWF" size="sm" />
+        <span className="font-cond text-lg font-semibold">10:30 - 11:20 am</span>
+      </div>
+      <div className="mt-4 flex items-end gap-1.5" style={{ height: 80 }} aria-hidden="true">
+        {EXAMPLE_GRADES.map(([g, v]) => (
+          <div key={g} className="flex h-full flex-1 flex-col justify-end">
+            <div className={`rounded-t-[2px] ${g === 'W' ? 'bg-line-strong' : 'bg-gold'}`} style={{ height: `${(v / 0.6) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 flex gap-1.5 border-t border-line-strong pt-1 font-cond text-xs font-semibold text-ink-2">
+        {EXAMPLE_GRADES.map(([g]) => <span key={g} className="flex-1 text-center">{g}</span>)}
+      </div>
+      <div className="mt-2 text-xs text-faint">Grade history for this instructor · avg GPA 2.94</div>
+    </div>
+  </div>
+);
+
+const STEPS = [
+  { title: 'Search', body: 'Look up a subject, a course number, or a CRN. Courses open to show when every section meets and how each instructor has graded it.' },
+  { title: 'Track', body: 'Press Track on the sections you want. We check them around the clock against Purdue’s public class search.' },
+  { title: 'Get the email', body: 'The moment a full section has an open seat, you get an email. Then register for it in myPurdue yourself.' },
+];
 
 const Home = () => {
   const { user } = useAuth();
@@ -10,141 +62,78 @@ const Home = () => {
 
   useEffect(() => {
     let cancelled = false;
-    termAPI.getCurrent()
-      .then((response) => {
-        if (!cancelled) setTermName(response.data?.name || '');
-      })
+    termAPI
+      .getCurrent()
+      .then((response) => { if (!cancelled) setTermName(response.data?.name || ''); })
       .catch((err) => console.error('Failed to load current term:', err));
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Hero */}
-      <div className="bg-slate-900 text-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
-          <div className="text-center max-w-2xl mx-auto">
-            <h1 className="text-4xl sm:text-5xl font-bold mb-4">
-              <span className="text-amber-400">Boiler</span>Snipe
+    <div>
+      <section className="border-b border-line">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.2fr_1fr]">
+          <div>
+            <h1 className="max-w-xl font-cond text-5xl font-bold leading-[0.95] tracking-[-0.01em] sm:text-7xl">
+              Know the moment a seat opens.
             </h1>
-            <p className="text-lg sm:text-xl text-slate-300 mb-8">
-              Get notified instantly when seats open up in your Purdue courses
+            <p className="mt-5 max-w-lg text-lg text-ink-2">
+              Get notified instantly when seats open up in your Purdue courses, with every instructor&rsquo;s grade
+              history right beside the section.
             </p>
-            {/* Kept in the layout while loading so the buttons below do not jump. */}
-            <div
-              className={`inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-sm font-medium text-amber-200 mb-8 ${termName ? '' : 'invisible'}`}
-              aria-hidden={!termName}
-            >
-              <span className="h-2 w-2 rounded-full bg-amber-400" />
-              Updated for {termName || 'this term\'s'} courses
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              {user ? (
+                <>
+                  <Link to="/search" className="btn-primary px-6 py-3 text-base">
+                    <Icon name="search" className="h-4 w-4" /> Search courses
+                  </Link>
+                  <Link to="/dashboard" className="btn-secondary px-6 py-3 text-base">
+                    Your sections
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link to="/register" className="btn-primary px-6 py-3 text-base">
+                    Get started, it&rsquo;s free
+                  </Link>
+                  <Link to="/login" className="btn-secondary px-6 py-3 text-base">
+                    Log in
+                  </Link>
+                </>
+              )}
             </div>
-
-            {user ? (
-              <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                <Link
-                  to="/dashboard"
-
-                  className="px-6 py-3 bg-white text-slate-900 rounded-lg font-semibold hover:bg-slate-100 transition-colors"
-                >
-                  Go to Dashboard
-                </Link>
-                <Link
-                  to="/search"
-
-                  className="px-6 py-3 bg-slate-800 text-white rounded-lg font-semibold hover:bg-slate-700 transition-colors border border-slate-700"
-                >
-                  Search Courses
-                </Link>
-              </div>
-            ) : (
-              <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                <Link
-                  to="/register"
-
-                  className="px-6 py-3 bg-amber-500 text-slate-900 rounded-lg font-semibold hover:bg-amber-400 transition-colors"
-                >
-                  Get Started
-                </Link>
-                <Link
-                  to="/login"
-
-                  className="px-6 py-3 bg-slate-800 text-white rounded-lg font-semibold hover:bg-slate-700 transition-colors border border-slate-700"
-                >
-                  Login
-                </Link>
-              </div>
-            )}
+            {termName && <p className="mt-5 text-sm text-faint">Search and tracking cover {termName} sections.</p>}
+          </div>
+          <div className="flex justify-center lg:justify-end">
+            <ExampleTicket />
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Features */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <div className="grid sm:grid-cols-3 gap-6">
-          <div className="bg-white rounded-xl border border-slate-200 p-6">
-            <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-              <svg className="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-            <h3 className="font-semibold text-slate-800 mb-2">Search Courses</h3>
-            <p className="text-slate-500 text-sm">
-              Find courses by subject code, course number, or CRN
-            </p>
-          </div>
+      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+        <h2 className="mb-8 font-cond text-3xl font-semibold">How it works</h2>
+        <ol className="grid gap-8 sm:grid-cols-3">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="border-t-2 border-ink pt-4">
+              <h3 className="font-cond text-2xl font-semibold">
+                <span className="mr-2 text-faint">{i + 1}</span>
+                {step.title}
+              </h3>
+              <p className="mt-2 text-ink-2">{step.body}</p>
+            </li>
+          ))}
+        </ol>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-6">
-            <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-              <svg className="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-            </div>
-            <h3 className="font-semibold text-slate-800 mb-2">Track Availability</h3>
-            <p className="text-slate-500 text-sm">
-              We keep checking the courses you track, around the clock
-            </p>
-          </div>
-
-          <div className="bg-white rounded-xl border border-slate-200 p-6">
-            <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-              <svg className="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
-            </div>
-            <h3 className="font-semibold text-slate-800 mb-2">Instant Alerts</h3>
-            <p className="text-slate-500 text-sm">
-              Get an email notification the moment a seat opens
-            </p>
-          </div>
+        <div className="mt-14 flex flex-col gap-4 rounded-xl border border-line bg-surface p-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-2xl text-ink-2">
+            <strong className="font-semibold text-ink">Free, built by a Purdue student, and open source.</strong> We read only
+            Purdue&rsquo;s public class search, and we publish exactly what we read and how often.
+          </p>
+          <Link to="/about" className="btn-secondary shrink-0">
+            How BoilerSnipe works <Icon name="arrowRight" className="h-4 w-4" />
+          </Link>
         </div>
-
-        {/* How it works */}
-        <div className="mt-12 sm:mt-16 bg-white rounded-xl border border-slate-200 p-6 sm:p-8">
-          <h2 className="text-xl font-bold text-slate-800 mb-6">How it works</h2>
-          <div className="space-y-4">
-            {[
-              { step: 1, title: 'Create an account', desc: 'Sign up with your email' },
-              { step: 2, title: 'Search for courses', desc: 'Find the courses you want to track' },
-              { step: 3, title: 'Start tracking', desc: 'Add courses to your watchlist' },
-              { step: 4, title: 'Get notified', desc: 'Receive instant alerts when seats open' },
-            ].map(item => (
-              <div key={item.step} className="flex gap-4">
-                <div className="w-8 h-8 bg-amber-500 text-slate-900 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0">
-                  {item.step}
-                </div>
-                <div>
-                  <div className="font-medium text-slate-800">{item.title}</div>
-                  <div className="text-slate-500 text-sm">{item.desc}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   );
 };

@@ -1,45 +1,289 @@
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/barlow-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/barlow-400-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-500-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-600-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-500-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-600-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-700-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html {
-  overflow-y: scroll;
-  overscroll-behavior: none;
+/*
+  Two themes from one set of tokens. Values are RGB channels so Tailwind's
+  opacity modifiers work. "Day game" is concrete and ink; "night game" is the
+  near-black of a lit stadium. Gold is the brand; Rush gold is the one action
+  color. Open / limited / full carry seat state and nothing else.
+*/
+:root {
+  color-scheme: light;
+  --ground: 236 235 230;
+  --surface: 251 250 247;
+  --surface-2: 243 242 238;
+  --line: 217 215 208;
+  --line-strong: 189 186 178;
+  --ink: 20 21 23;
+  --ink-2: 74 73 68;
+  --faint: 104 102 95;
+  --gold: 207 185 145;
+  --gold-ink: 122 92 0;
+  --rush: 218 170 0;
+  --rush-hover: 232 186 22;
+  --open: 25 110 64;
+  --open-fill: 35 122 76;
+  --limited: 158 75 0;
+  --limited-fill: 232 128 20;
+  --full: 120 118 111;
+  --seat: 217 215 208;
+  --danger: 180 35 24;
+  --danger-tint: 253 236 234;
 }
 
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  overscroll-behavior: none;
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: 15 16 18;
+  --surface: 23 25 28;
+  --surface-2: 30 32 36;
+  --line: 42 45 49;
+  --line-strong: 62 65 71;
+  --ink: 235 233 227;
+  --ink-2: 168 165 157;
+  --faint: 138 135 127;
+  --gold: 207 185 145;
+  --gold-ink: 207 185 145;
+  --rush: 218 170 0;
+  --rush-hover: 236 192 30;
+  --open: 95 191 134;
+  --open-fill: 35 122 76;
+  --limited: 245 154 62;
+  --limited-fill: 232 128 20;
+  --full: 120 118 111;
+  --seat: 44 47 52;
+  --danger: 249 112 102;
+  --danger-tint: 52 24 22;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+@layer base {
+  html {
+    overflow-y: scroll;
+    overscroll-behavior: none;
+    background: rgb(var(--ground));
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ground text-ink font-sans antialiased;
+    font-feature-settings: 'tnum' 1;
+    overscroll-behavior: none;
+  }
+
+  ::selection {
+    background: rgb(var(--rush) / 0.35);
+    color: rgb(var(--ink));
+  }
+
+  input,
+  textarea {
+    caret-color: rgb(var(--rush));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--rush));
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  code,
+  pre {
+    font-family: theme('fontFamily.mono');
+  }
+
+  * {
+    scrollbar-color: rgb(var(--line-strong)) transparent;
+  }
 }
 
 @layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
   .btn-primary {
-    @apply bg-purdue-gold hover:bg-yellow-600 text-black font-semibold py-2 px-4 rounded-lg transition-colors;
+    @apply btn bg-rush text-night hover:bg-rush-hover;
   }
 
   .btn-secondary {
-    @apply bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-lg transition-colors;
+    @apply btn border border-line-strong bg-surface text-ink hover:bg-surface-2;
   }
 
-  .btn-danger {
-    @apply bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors;
+  .btn-quiet {
+    @apply btn text-ink-2 hover:bg-surface-2 hover:text-ink;
   }
 
   .input-field {
-    @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purdue-gold;
+    @apply w-full rounded-lg border border-line-strong bg-surface px-4 py-2.5 text-base text-ink placeholder:text-faint focus:border-rush focus:outline-none focus:ring-2 focus:ring-rush/30;
   }
 
-  .card {
-    @apply bg-white rounded-lg shadow-md p-6;
+  .field-label {
+    @apply font-cond text-label font-semibold uppercase text-faint;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1 text-sm text-ink-2 transition-colors duration-150 hover:border-ink-2 hover:text-ink;
+  }
+
+  .chip[aria-pressed='true'] {
+    @apply border-ink bg-ink text-ground hover:text-ground;
+  }
+
+  .panel {
+    @apply rounded-xl border border-line bg-surface;
+  }
+
+  /* Long-form pages (About, Privacy, Terms). */
+  .doc h2 {
+    @apply mb-3 font-cond text-2xl font-semibold text-ink;
+  }
+
+  .doc h3 {
+    @apply mb-2 mt-6 font-semibold text-ink;
+  }
+
+  .doc p,
+  .doc li {
+    @apply text-ink-2;
+    max-width: 70ch;
+  }
+
+  .doc p + p,
+  .doc ul + p {
+    @apply mt-3;
+  }
+
+  .doc ul {
+    @apply mt-2 list-outside list-disc space-y-1.5 pl-5;
+  }
+
+  .doc a {
+    @apply font-medium text-ink underline decoration-line-strong hover:decoration-ink;
+  }
+
+  .doc strong {
+    @apply font-semibold text-ink;
+  }
+
+  .doc code {
+    @apply rounded bg-surface-2 px-1.5 py-0.5 text-[0.85em] text-ink;
+  }
+
+  .doc pre {
+    @apply mt-2 overflow-x-auto rounded-lg border border-line bg-surface-2 p-3 text-xs text-ink sm:text-sm;
+  }
+
+  .doc pre code {
+    @apply bg-transparent p-0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

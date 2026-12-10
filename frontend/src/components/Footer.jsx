@@ -1,28 +1,16 @@
 import { Link } from 'react-router-dom';
 
-const Footer = () => {
-  return (
-    <footer className="bg-slate-900 text-slate-400 py-8 mt-auto">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-          <div className="text-sm">
-            &copy; {new Date().getFullYear()} BoilerSnipe. Not affiliated with Purdue University.
-          </div>
-          <div className="flex gap-6 text-sm">
-            <Link to="/about" className="hover:text-white transition-colors">
-              About &amp; Transparency
-            </Link>
-            <Link to="/privacy" className="hover:text-white transition-colors">
-              Privacy Policy
-            </Link>
-            <Link to="/terms" className="hover:text-white transition-colors">
-              Terms of Service
-            </Link>
-          </div>
-        </div>
+const Footer = () => (
+  <footer className="mt-auto border-t border-line">
+    <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-faint sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <p>&copy; {new Date().getFullYear()} BoilerSnipe. Not affiliated with Purdue University.</p>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <Link to="/about" className="transition-colors hover:text-ink">About &amp; Transparency</Link>
+        <Link to="/privacy" className="transition-colors hover:text-ink">Privacy Policy</Link>
+        <Link to="/terms" className="transition-colors hover:text-ink">Terms of Service</Link>
       </div>
-    </footer>
-  );
-};
+    </div>
+  </footer>
+);
 
 export default Footer;

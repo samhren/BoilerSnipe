@@ -57,14 +57,14 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center px-4">
+    <div className="flex justify-center px-4 py-12 sm:py-20">
       <div className="max-w-md w-full">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-800 mb-2">Get Started</h1>
-          <p className="text-gray-600">Create your account to start tracking courses</p>
+        <div className="mb-8">
+          <h1 className="mb-2 font-cond text-4xl font-semibold">Create your account</h1>
+          <p className="text-ink-2">Free. Track any Purdue section and get an email when a seat opens.</p>
         </div>
 
-        <div className="card">
+        <div className="panel p-6 sm:p-8">
           <div className="mb-6">
             <div className="flex justify-center mb-6">
               <GoogleLogin
@@ -80,7 +80,7 @@ const Register = () => {
                   setLoading(false);
                 }}
                 onError={() => {
-                  setError('Google Sign Up Failed');
+                  setError('Google sign-up failed. Try again, or use email below.');
                 }}
                 useOneTap
               />
@@ -88,23 +88,23 @@ const Register = () => {
 
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-300"></div>
+                <div className="w-full border-t border-line"></div>
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-gray-500">Or sign up with email</span>
+                <span className="bg-surface px-2 text-faint">Or sign up with email</span>
               </div>
             </div>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
-              <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+              <div className="rounded-lg border border-danger/40 bg-danger-tint px-4 py-3 text-sm text-danger">
                 {error}
               </div>
             )}
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-ink">
                 Email
               </label>
               <input
@@ -119,10 +119,8 @@ const Register = () => {
               />
             </div>
 
-
-
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">
                 Password
               </label>
               <input
@@ -135,11 +133,11 @@ const Register = () => {
                 className="input-field"
                 placeholder="••••••••"
               />
-              <p className="text-xs text-gray-500 mt-1">At least 8 characters</p>
+              <p className="mt-1 text-xs text-faint">At least 8 characters</p>
             </div>
 
             <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="confirmPassword" className="mb-1.5 block text-sm font-medium text-ink">
                 Confirm Password
               </label>
               <input
@@ -159,16 +157,14 @@ const Register = () => {
               disabled={loading}
               className="w-full btn-primary"
             >
-              {loading ? 'Creating account...' : 'Sign Up'}
+              {loading ? 'Creating account...' : 'Create account'}
             </button>
           </form>
 
-
-
-          <div className="mt-6 text-center text-sm text-gray-600">
+          <div className="mt-6 text-center text-sm text-ink-2">
             Already have an account?{' '}
-            <Link to="/login" className="text-purdue-gold font-semibold hover:underline">
-              Login
+            <Link to="/login" className="font-semibold text-ink underline decoration-rush decoration-2 hover:decoration-ink">
+              Log in
             </Link>
           </div>
         </div>

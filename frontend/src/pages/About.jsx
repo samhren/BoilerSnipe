@@ -2,18 +2,18 @@ import { Link } from 'react-router-dom';
 
 const About = () => {
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
-        <h1 className="text-3xl font-bold text-slate-800 mb-2">About &amp; Transparency</h1>
-        <p className="text-slate-500 mb-8">
+    <div>
+      <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+        <h1 className="mb-2 font-cond text-4xl font-semibold">About &amp; Transparency</h1>
+        <p className="mb-8 text-lg text-ink-2">
           How BoilerSnipe works, exactly what it accesses, and how to reach us.
         </p>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 space-y-6 text-slate-600">
-          <p className="text-sm text-slate-500">Last updated: December 2026</p>
+        <div className="doc space-y-9 border-t border-line pt-8">
+          <p className="text-sm text-faint">Last updated: December 2026</p>
 
           <section>
-            <h2 className="text-xl font-semibold text-slate-800 mb-3">What BoilerSnipe is</h2>
+            <h2>What BoilerSnipe is</h2>
             <p>
               BoilerSnipe is a free tool built by a Purdue student. It watches Purdue course
               sections that a student has asked it to watch, and sends that student an email when
@@ -26,14 +26,14 @@ const About = () => {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-slate-800 mb-3">What data we access</h2>
+            <h2>What data we access</h2>
             <p className="mb-2">
               We read Purdue's public "Browse Classes" class search at{' '}
-              <code className="text-sm bg-slate-100 px-1.5 py-0.5 rounded break-all">apps.mypurdue.purdue.edu/StudentRegistrationSsb</code>,
+              <code className="break-all">apps.mypurdue.purdue.edu/StudentRegistrationSsb</code>,
               which is served to anyone on the internet without logging in.
             </p>
             <p className="mb-2">From its search results we keep only:</p>
-            <ul className="list-disc list-outside space-y-1 pl-5">
+            <ul>
               <li>The course listing (CRN, course code, title, instructor, meeting time, section)</li>
               <li>Seat counts (capacity, seats taken, seats available, and the cross-list pool's seats available)</li>
             </ul>
@@ -44,8 +44,8 @@ const About = () => {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-slate-800 mb-3">How often we request pages</h2>
-            <ul className="list-disc list-outside space-y-1 pl-5">
+            <h2>How often we request pages</h2>
+            <ul>
               <li>
                 Seat checks run continuously, and only for course sections that at least one
                 signed-in user is actively tracking. Instead of looking each section up on its own,
@@ -69,17 +69,17 @@ const About = () => {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-slate-800 mb-3">How to identify our traffic</h2>
+            <h2>How to identify our traffic</h2>
             <p className="mb-2">
               Our requests identify themselves rather than imitating a web browser. They are sent
               with this user agent:
             </p>
-            <pre className="text-xs sm:text-sm bg-slate-100 text-slate-700 rounded-lg p-3 overflow-x-auto"><code>BoilerSnipe/1.0 (+https://boilersnipe.com/about; contact@boilersnipe.com)</code></pre>
+            <pre><code>BoilerSnipe/1.0 (+https://boilersnipe.com/about; contact@boilersnipe.com)</code></pre>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-slate-800 mb-3">What we never do</h2>
-            <ul className="list-disc list-outside space-y-1 pl-5">
+            <h2>What we never do</h2>
+            <ul>
               <li>We never ask for, store, or use a student's Purdue credentials or Career Account.</li>
               <li>We never log in to myPurdue or any authenticated Purdue system.</li>
               <li>
@@ -93,7 +93,7 @@ const About = () => {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-slate-800 mb-3">Relationship to Purdue University</h2>
+            <h2>Relationship to Purdue University</h2>
             <p>
               BoilerSnipe is not affiliated with, endorsed by, sponsored by, or connected to Purdue
               University in any way. "Purdue," "Boilermaker," and related names and logos are
@@ -102,17 +102,17 @@ const About = () => {
             </p>
           </section>
 
-          <section className="border-l-4 border-slate-800 bg-slate-50 rounded-r-lg p-5">
-            <h2 className="text-xl font-semibold text-slate-800 mb-3">For Purdue faculty, staff, and IT</h2>
+          <section className="rounded-xl border border-line-strong bg-surface p-5 sm:p-6">
+            <h2>For Purdue faculty, staff, and IT</h2>
             <p className="mb-2">
               If you work for Purdue and have any concern about this tool, please contact us at{' '}
-              <a href="mailto:contact@boilersnipe.com" className="text-slate-800 font-medium underline">
+              <a href="mailto:contact@boilersnipe.com">
                 contact@boilersnipe.com
               </a>
               . We will respond quickly.
             </p>
             <p className="mb-2">
-              <strong className="text-slate-800">
+              <strong>
                 If Purdue asks us to reduce our request rate, change how the tool works, or shut it
                 down entirely, we will comply immediately and without argument.
               </strong>{' '}
@@ -126,7 +126,7 @@ const About = () => {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-slate-800 mb-3">Open source</h2>
+            <h2>Open source</h2>
             <p>
               BoilerSnipe is open source under the MIT license. Anyone can read exactly what it
               does at{' '}
@@ -134,7 +134,7 @@ const About = () => {
                 href="https://github.com/samhren/BoilerSnipe"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-slate-800 font-medium underline"
+               
               >
                 github.com/samhren/BoilerSnipe
               </a>
@@ -143,25 +143,25 @@ const About = () => {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-slate-800 mb-3">Contact</h2>
+            <h2>Contact</h2>
             <p>
               General questions:{' '}
-              <a href="mailto:contact@boilersnipe.com" className="text-slate-800 font-medium underline">
+              <a href="mailto:contact@boilersnipe.com">
                 contact@boilersnipe.com
               </a>
               <br />
               Privacy:{' '}
-              <a href="mailto:privacy@boilersnipe.com" className="text-slate-800 font-medium underline">
+              <a href="mailto:privacy@boilersnipe.com">
                 privacy@boilersnipe.com
               </a>
             </p>
             <p className="mt-2">
               See also our{' '}
-              <Link to="/privacy" className="text-slate-800 font-medium underline">
+              <Link to="/privacy">
                 Privacy Policy
               </Link>{' '}
               and{' '}
-              <Link to="/terms" className="text-slate-800 font-medium underline">
+              <Link to="/terms">
                 Terms of Service
               </Link>
               .
