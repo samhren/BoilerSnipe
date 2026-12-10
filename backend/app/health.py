@@ -10,8 +10,9 @@ into the verdict:
   seconds is compatible with a queue that has starved half its courses for an
   hour, while the oldest age is exactly the "how out of date could my seat
   count be" that a user experiences.
-- A worker heartbeat in `app_state`, written every segment. Freshness alone
-  cannot tell "the worker is dead" from "nobody is tracking anything".
+- A worker heartbeat in `app_state`, written every sweep and at least once a
+  minute. Freshness alone cannot tell "the worker is dead" from "nobody is
+  tracking anything".
 
 The worker uses the same function to decide when to email an alert, so the
 endpoint and the alerts can never disagree about what "not functioning" means.
@@ -26,19 +27,19 @@ from sqlalchemy.orm import Session
 
 from . import models
 from .config import settings
+from .sweep_plan import REQUESTS_PER_SINGLE_CHECK, plan_for_courses
 from .terms import get_term_state
 from .timeutil import seconds_since, utcnow
 
 
 HEARTBEAT_KEY = "sniper_heartbeat"
 
-# Floor on the staleness budget, so a small tracked list does not produce an
-# unreasonably tight threshold that flaps on one backed-off stretch.
+# Floor on the staleness budget and on heartbeat age, so health does not flap
+# on one slow or backed-off sweep (the breaker's backoff tops out at 300s).
 STALENESS_FLOOR_SECONDS = 600.0
 
-# Requests per seat check (a reset plus a search). Duplicated from
-# workers.purdue_banner so the API does not import the worker package.
-REQUESTS_PER_CHECK = 2
+# Sweeps allowed to come and go before a tracked course counts as stale.
+STALENESS_SWEEPS = 2
 
 
 def _parse_iso(value) -> Optional[datetime]:
@@ -53,10 +54,23 @@ def _parse_iso(value) -> Optional[datetime]:
 def heartbeat_stale_after_seconds() -> float:
     """How old the heartbeat may get before the worker counts as dead.
 
-    The worker writes one at the end of every segment and while it waits out
-    a backoff, so two missed segments plus slack is a safe threshold.
+    The worker writes one after every sweep, and at least once a minute while
+    a sweep runs, while it idles between sweeps and while it waits out a
+    backoff, so the floor is ample.
     """
-    return max(STALENESS_FLOOR_SECONDS, 2.0 * settings.SNIPER_COURSE_REFRESH_SECONDS + 120.0)
+    return STALENESS_FLOOR_SECONDS
+
+
+def expected_sweep_seconds(planned_requests: int) -> float:
+    """How long one sweep may take: its planned requests at the pacer's floor
+    rate, and never less than the configured gap between sweeps."""
+    at_floor_rate = planned_requests / max(0.01, settings.SNIPER_PACER_MIN_RATE)
+    return max(float(max(0, settings.SNIPER_MIN_SWEEP_SECONDS)), at_floor_rate)
+
+
+def staleness_budget_seconds(planned_requests: int) -> float:
+    """Oldest a tracked course's reading may be before health calls it stale."""
+    return max(STALENESS_FLOOR_SECONDS, STALENESS_SWEEPS * expected_sweep_seconds(planned_requests))
 
 
 def read_heartbeat(db: Session) -> Optional[Dict]:
@@ -102,7 +116,15 @@ def compute_sniper_health(db: Session, now: Optional[datetime] = None) -> Dict:
     oldest = None
     never_checked = 0
     never_checked_overdue = 0
+    pending_cancellation = 0
     for course, tracked_since in rows:
+        if course.section_gone_streak:
+            # Banner has stopped listing it and the sniper is counting the
+            # misses toward a cancellation. It is being checked every sweep;
+            # its last *reading* is old because there is nothing to read, and
+            # it leaves this set within a few sweeps, relisted or delisted.
+            pending_cancellation += 1
+            continue
         if course.last_checked is None:
             never_checked += 1
             # Only a course that has been tracked long enough to have been
@@ -121,15 +143,15 @@ def compute_sniper_health(db: Session, now: Optional[datetime] = None) -> Dict:
     newest_age = seconds_since(newest, now)
     oldest_age = seconds_since(oldest, now)
 
-    # A full sweep at the pacer's floor rate takes REQUESTS_PER_CHECK requests
-    # per course, so scale the staleness budget to how many courses are tracked
-    # and allow two sweeps before calling it stale. That keeps the signal from
-    # flapping on one slow or backed-off stretch while still tightening
-    # automatically as the tracked list grows.
-    expected_sweep_seconds = (
-        len(tracked_courses) * REQUESTS_PER_CHECK / max(0.01, settings.SNIPER_PACER_MIN_RATE)
-    )
-    stale_after = max(STALENESS_FLOOR_SECONDS, expected_sweep_seconds * 2)
+    # Plan the sweep exactly as the worker does - the same grouping over the
+    # same courses - and allow two sweeps at the pacer's floor rate before
+    # calling a reading stale. ~650 tracked courses plan to a few dozen
+    # requests, so this is minutes; the floor keeps one slow or backed-off
+    # sweep from flapping the signal.
+    plan, unplannable = plan_for_courses(db, tracked_courses)
+    planned_requests = plan.estimated_requests + REQUESTS_PER_SINGLE_CHECK * len(unplannable)
+    sweep_seconds = expected_sweep_seconds(planned_requests)
+    stale_after = staleness_budget_seconds(planned_requests)
 
     if tracked_courses:
         # Courses with no reading at all are judged by `never_checked_overdue`
@@ -181,11 +203,15 @@ def compute_sniper_health(db: Session, now: Optional[datetime] = None) -> Dict:
         "tracked_courses": len(tracked_courses),
         "never_checked": never_checked,
         "never_checked_overdue": never_checked_overdue,
+        "pending_cancellation": pending_cancellation,
         "tracks_in_unchecked_terms": unchecked_term_tracks,
         "last_successful_check": newest.isoformat() if newest else None,
         "last_successful_check_age_seconds": newest_age,
         "oldest_successful_check": oldest.isoformat() if oldest else None,
         "oldest_successful_check_age_seconds": oldest_age,
+        "planned_listings": len(plan.groups),
+        "planned_requests_per_sweep": planned_requests,
+        "expected_sweep_seconds": sweep_seconds,
         "stale_after_seconds": stale_after,
         "heartbeat": heartbeat,
         "heartbeat_age_seconds": heartbeat_age,

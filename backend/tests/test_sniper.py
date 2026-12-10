@@ -1,7 +1,10 @@
-"""Tests for the seat sniper's pacing, resilience and cancelled-section handling.
+"""Tests for the seat sniper's sweeps, pacing, resilience and cancelled-section handling.
 
-Every HTTP call goes to a `FakeBanner` and the pacer runs on a virtual clock,
-so nothing here waits or touches the network.
+Every HTTP call goes to a fake Banner and the pacer runs on a virtual clock,
+so nothing here waits or touches the network. Sweep tests use `CatalogBanner`,
+which answers listings from an in-memory catalog with Banner's per-cookie
+search caching, so a missing reset or a disturbed listing session shows up as
+wrong data, as it would against the real host.
 
 Three incidents shape these tests. The 2026-08-25 outage was invisible: Purdue
 returned HTTP 200 block pages for 24 hours and the sniper reported them the same
@@ -18,6 +21,7 @@ import pytest
 
 from app import models
 from app.health import read_heartbeat
+from app.sweep_plan import BANNER_PAGE_SIZE
 from app.timeutil import utcnow
 from app.config import settings
 from workers import sniper as sniper_module
@@ -32,15 +36,18 @@ from workers.sniper import (
 from tests.fakes import (
     F5_REJECTION_PAGE,
     NON_JSON_PAGE,
+    CatalogBanner,
     FakeBanner,
     FakeResponse,
-    echo_seats,
+    fault_once,
+    listing_page,
     load_json,
     search_payload,
     section_row,
 )
 
-CURRENT_TERM = "202720"
+SPRING = "202720"
+FALL = "202710"
 
 
 class VirtualClock:
@@ -82,26 +89,25 @@ def no_sleep(monkeypatch):
 
 @pytest.fixture
 def fast_pacer(clock):
-    """Install a virtual-clock pacer as the process-wide one.
-
-    Tests that care about scheduling rather than pacing get a pacer that never
-    blocks real time but still records every wait it imposed.
-    """
+    """Install a virtual-clock pacer as the process-wide one."""
     runtime_state.pacer = build_pacer(clock=clock.monotonic, sleeper=clock.sleep)
     return runtime_state.pacer
 
 
-OPEN = echo_seats(capacity=27, enrolled=23)        # 4 seats left
-FULL = echo_seats(capacity=27, enrolled=27)        # 0 seats left
+@pytest.fixture
+def db(db_session, resolved_terms):
+    """A database with the real term list resolved: Spring 2027 current, Fall 2026 open."""
+    return db_session
+
+
 BLOCKED = FakeResponse(429, "")
 F5_BLOCK = FakeResponse(200, F5_REJECTION_PAGE)
 GONE = load_json("keyword_no_match.json")
 UNPARSEABLE = FakeResponse(200, NON_JSON_PAGE)
 
 
-def make_sniper(search=None, default=None):
-    """A SeatSniper whose Banner client talks to a FakeBanner, paced as in production."""
-    fake = FakeBanner(search=search, default_search=default)
+def make_sniper(fake):
+    """A SeatSniper whose Banner clients talk to `fake`, paced as in production."""
     banner = BannerClient(
         base_url="https://example.test/StudentRegistrationSsb",
         http_factory=fake,
@@ -112,62 +118,75 @@ def make_sniper(search=None, default=None):
     return sniper
 
 
-def seed_tracks(session, count, term_code=CURRENT_TERM, users=1, is_listed=True,
-                checked=True, crn_base=10000):
-    """Create `count` distinct tracked courses, each tracked by every user.
+def sweep(fake, **kwargs):
+    with make_sniper(fake) as sniper:
+        return sniper.run_sweep(**kwargs)
 
-    By default courses and tracks look like they were checked a minute ago, so
-    tests about rotation are not reshuffled by the never-checked priority.
+
+def row(crn, code="CS 18000", term=SPRING, capacity=30, enrolled=30, **kwargs):
+    subject, number = code.split()
+    return section_row(
+        crn, capacity=capacity, enrolled=enrolled, subject=subject,
+        course_number=number, term=term, **kwargs,
+    )
+
+
+def user(session, n=0):
+    email = f"student{n}@purdue.edu"
+    account = session.query(models.User).filter_by(email=email).first()
+    if account is None:
+        account = models.User(email=email, hashed_password="x")
+        session.add(account)
+        session.flush()
+    return account
+
+
+def track(session, crn, code="CS 18000", term=SPRING, users=(0,), checked=True,
+          last_seats=0, notify_on_open=False, is_listed=True, seats_remaining=None):
+    """Create a course and track it for each user. Returns the Course.
+
+    By default the course and its tracks look like they were read a minute
+    ago with `last_seats` seats, so the next reading is a transition, not a
+    baseline.
     """
     recent = utcnow() - timedelta(minutes=1)
-    user_rows = []
-    for u in range(users):
-        user = models.User(email=f"student{u}-{crn_base}@purdue.edu", hashed_password="x")
-        session.add(user)
-        user_rows.append(user)
+    course = models.Course(
+        crn=crn, course_code=code, title=f"Course {crn}", term_code=term,
+        is_listed=is_listed, seats_capacity=30, seats_enrolled=30 - last_seats,
+        seats_remaining=last_seats if seats_remaining is None else seats_remaining,
+        last_checked=recent if checked else None,
+    )
+    session.add(course)
     session.flush()
-
-    courses = []
-    for i in range(count):
-        course = models.Course(
-            crn=f"{crn_base + i}",
-            course_code=f"CS {crn_base + i}",
-            title=f"Course {i}",
-            term_code=term_code,
-            is_listed=is_listed,
-            seats_capacity=27,
-            seats_enrolled=27,
-            seats_remaining=0,
-            last_checked=recent if checked else None,
-        )
-        session.add(course)
-        session.flush()
-        courses.append(course)
-        for user in user_rows:
-            session.add(models.Track(
-                user_id=user.id,
-                course_id=course.id,
-                is_active=True,
-                notify_on_open=False,
-                notify_on_close=False,
-                last_seats=0,
-                last_checked=recent if checked else None,
-            ))
+    for n in users:
+        session.add(models.Track(
+            user_id=user(session, n).id, course_id=course.id, is_active=True,
+            notify_on_open=notify_on_open, notify_on_close=False,
+            last_seats=last_seats, last_checked=recent if checked else None,
+        ))
     session.commit()
-    return courses
+    return course
 
 
-@pytest.fixture
-def db(db_session, resolved_terms):
-    """A database with the real term list resolved: Spring 2027 current, Fall 2026 open."""
-    return db_session
+def inventory(session, code, count, term=SPRING, crn_base=50000):
+    """Untracked listed sections, so the planner sees realistic subject sizes."""
+    for i in range(count):
+        session.add(models.Course(
+            crn=str(crn_base + i), course_code=code, title="Inventory", term_code=term,
+        ))
+    session.commit()
 
 
-# --- Outcome classification through the sniper ---------------------------
+def big_catalog(subject="CS", count=1100, term=SPRING, crn_base=60000):
+    """A subject spanning several 500-row pages."""
+    return [row(str(crn_base + i), f"{subject} {10000 + i % 50}", term=term) for i in range(count)]
+
+
+# --- Outcome classification of a single-CRN check -------------------------
 
 def test_block_on_200_is_classified_blocked(db, fast_pacer):
     """The F5 rejection page arrives as HTTP 200, like the 2026-08-25 block page."""
-    result = make_sniper([F5_BLOCK]).check_seat_availability("12946", CURRENT_TERM)
+    result = make_sniper(FakeBanner(search=[F5_BLOCK])).check_seat_availability("12946", SPRING)
 
     assert result.status is CheckStatus.BLOCKED
     assert result.data is None
@@ -175,7 +194,7 @@ def test_block_on_200_is_classified_blocked(db, fast_pacer):
 
 
 def test_real_section_parses_into_seat_data(db, fast_pacer):
-    result = make_sniper([load_json("keyword_13117.json")]).check_seat_availability("13117", CURRENT_TERM)
+    result = make_sniper(FakeBanner(search=[load_json("keyword_13117.json")])).check_seat_availability("13117", SPRING)
 
     assert result.status is CheckStatus.OK
     assert result.data["seats_capacity"] == 24
@@ -184,28 +203,15 @@ def test_real_section_parses_into_seat_data(db, fast_pacer):
     assert result.data["last_checked"] is not None
 
 
-def test_cross_listed_section_writes_the_pool_limit(db, fast_pacer):
-    """CRN 29046: the cross-list pool (38) is tighter than its own seats (85)."""
-    row = next(r for r in load_json("subject_ece_page0.json")["data"] if r["courseReferenceNumber"] == "29046")
-    course = seed_tracks(db, 1, crn_base=29046)[0]
-
-    make_sniper([search_payload([row])]).run_queue_segment(max_courses=1)
-
-    db.refresh(course)
-    assert course.seats_capacity == 120
-    assert course.seats_enrolled == 35
-    assert course.seats_remaining == 38
-
-
 def test_unparseable_response_is_parse_failed_not_blocked(db, fast_pacer):
-    result = make_sniper([UNPARSEABLE]).check_seat_availability("12946", CURRENT_TERM)
+    result = make_sniper(FakeBanner(search=[UNPARSEABLE])).check_seat_availability("12946", SPRING)
 
     assert result.status is CheckStatus.PARSE_FAILED
     assert not result.is_rate_limit_signal
 
 
 def test_missing_section_is_section_gone_not_parse_failed(db, fast_pacer):
-    result = make_sniper([GONE]).check_seat_availability("24805", CURRENT_TERM)
+    result = make_sniper(FakeBanner(search=[GONE])).check_seat_availability("24805", SPRING)
 
     assert result.status is CheckStatus.SECTION_GONE
     assert not result.is_rate_limit_signal
@@ -214,13 +220,19 @@ def test_missing_section_is_section_gone_not_parse_failed(db, fast_pacer):
 
 # --- The adaptive pacer ---------------------------------------------------
 
-def test_pacer_starts_empty_and_does_not_burst(clock):
-    """A process restart must never fire a burst into an active limit."""
-    pacer = AdaptivePacer(
+def make_pacer(clock, **overrides):
+    kwargs = dict(
         start_rate=0.5, min_rate=0.2, max_rate=0.9, recovery_seconds=15.0,
         decrease_factor=0.7, increase_step=0.02, increase_after=25,
         clock=clock.monotonic, sleeper=clock.sleep,
     )
+    kwargs.update(overrides)
+    return AdaptivePacer(**kwargs)
+
+
+def test_pacer_starts_empty_and_does_not_burst(clock):
+    """A process restart must never fire a burst into an active limit."""
+    pacer = make_pacer(clock)
 
     # Even the very first acquire waits a full interval.
     waited = pacer.acquire()
@@ -235,11 +247,7 @@ def test_pacer_starts_empty_and_does_not_burst(clock):
 
 def test_pacer_does_not_bank_idle_time_into_a_burst(clock):
     """Capacity is one token: idling for an hour still buys one free request."""
-    pacer = AdaptivePacer(
-        start_rate=0.5, min_rate=0.3, max_rate=0.9, recovery_seconds=0.0,
-        decrease_factor=0.7, increase_step=0.02, increase_after=25,
-        clock=clock.monotonic, sleeper=clock.sleep,
-    )
+    pacer = make_pacer(clock, min_rate=0.3, recovery_seconds=0.0)
     pacer.acquire()
     clock.now += 3600  # a long idle stretch
 
@@ -248,11 +256,7 @@ def test_pacer_does_not_bank_idle_time_into_a_burst(clock):
 
 
 def test_pacer_decreases_multiplicatively_on_a_block(clock):
-    pacer = AdaptivePacer(
-        start_rate=0.75, min_rate=0.3, max_rate=0.9, recovery_seconds=12.0,
-        decrease_factor=0.7, increase_step=0.02, increase_after=25,
-        clock=clock.monotonic, sleeper=clock.sleep,
-    )
+    pacer = make_pacer(clock, start_rate=0.75, min_rate=0.3, recovery_seconds=12.0)
 
     old, new = pacer.record_block()
     assert old == pytest.approx(0.75)
@@ -265,11 +269,7 @@ def test_pacer_decreases_multiplicatively_on_a_block(clock):
 
 
 def test_pacer_increases_additively_after_a_clean_streak(clock):
-    pacer = AdaptivePacer(
-        start_rate=0.75, min_rate=0.3, max_rate=0.9, recovery_seconds=12.0,
-        decrease_factor=0.7, increase_step=0.02, increase_after=25,
-        clock=clock.monotonic, sleeper=clock.sleep,
-    )
+    pacer = make_pacer(clock, start_rate=0.75, min_rate=0.3, recovery_seconds=12.0)
 
     for _ in range(24):
         assert pacer.record_success() is None, "must not creep up early"
@@ -281,11 +281,7 @@ def test_pacer_increases_additively_after_a_clean_streak(clock):
 
 
 def test_pacer_block_resets_the_success_streak(clock):
-    pacer = AdaptivePacer(
-        start_rate=0.75, min_rate=0.3, max_rate=0.9, recovery_seconds=1.0,
-        decrease_factor=0.7, increase_step=0.02, increase_after=5,
-        clock=clock.monotonic, sleeper=clock.sleep,
-    )
+    pacer = make_pacer(clock, start_rate=0.75, min_rate=0.3, recovery_seconds=1.0, increase_after=5)
     for _ in range(4):
         pacer.record_success()
     pacer.record_block()
@@ -296,10 +292,9 @@ def test_pacer_block_resets_the_success_streak(clock):
 
 
 def test_pacer_rate_is_clamped_to_the_configured_band(clock):
-    pacer = AdaptivePacer(
-        start_rate=0.75, min_rate=0.30, max_rate=0.90, recovery_seconds=0.0,
+    pacer = make_pacer(
+        clock, start_rate=0.75, min_rate=0.30, max_rate=0.90, recovery_seconds=0.0,
         decrease_factor=0.5, increase_step=0.5, increase_after=1,
-        clock=clock.monotonic, sleeper=clock.sleep,
     )
 
     for _ in range(20):
@@ -312,12 +307,7 @@ def test_pacer_rate_is_clamped_to_the_configured_band(clock):
 
 
 def test_pacer_start_rate_outside_the_band_is_clamped(clock):
-    high = AdaptivePacer(
-        start_rate=5.0, min_rate=0.3, max_rate=0.9, recovery_seconds=0.0,
-        decrease_factor=0.7, increase_step=0.02, increase_after=25,
-        clock=clock.monotonic, sleeper=clock.sleep,
-    )
-    assert high.rate == pytest.approx(0.9)
+    assert make_pacer(clock, start_rate=5.0, min_rate=0.3).rate == pytest.approx(0.9)
 
 
 def test_default_start_rate_is_conservative():
@@ -325,139 +315,749 @@ def test_default_start_rate_is_conservative():
     assert settings.SNIPER_PACER_START_RATE <= 0.5
 
 
-def test_pacer_state_survives_across_two_sniper_constructions(db, no_sleep, fast_pacer):
-    """Per-instance pacer state would reset every refresh and buy nothing."""
-    seed_tracks(db, 2)
+def test_background_requests_yield_right_after_a_sniper_request(clock):
+    """The inventory must not slip in between a sweep's pages."""
+    pacer = make_pacer(clock)
+    pacer.acquire()
+    started = clock.now
 
-    first = make_sniper([BLOCKED], default=FULL)
-    first.run_queue_segment(max_courses=2)
-    cut_rate = runtime_state.pacer.rate
-    assert cut_rate == pytest.approx(settings.SNIPER_PACER_START_RATE * 0.70)
+    pacer.acquire(background=True)
 
-    # A brand new SeatSniper, as the continuous loop builds every refresh.
-    second = make_sniper(default=FULL)
-    second.run_queue_segment(max_courses=2)
-
-    assert runtime_state.pacer.rate == pytest.approx(cut_rate), \
-        "the cut rate must carry over, not reset to the start rate"
+    waited = clock.now - started
+    assert waited >= sniper_module.BACKGROUND_YIELD_SECONDS
+    assert waited <= sniper_module.BACKGROUND_MAX_WAIT_SECONDS
 
 
-def test_every_http_request_goes_through_the_pacer(db, no_sleep, fast_pacer, clock):
-    """Session init and resets cost requests too, so the pacer must see them."""
-    seed_tracks(db, 5)
-    sniper = make_sniper(default=FULL)
-    sniper.run_queue_segment(max_courses=5)
+def test_background_requests_are_not_starved_by_back_to_back_sweeps(clock):
+    """A sniper request every few seconds still lets the inventory through."""
+    pacer = make_pacer(clock)
+    pacer.acquire()
 
-    # One session init, five searches, and a reset before each search but the first.
-    assert sniper.fake.paths().count("/ssb/term/search") == 1
-    assert len(sniper.fake.searches) == 5
-    assert len(sniper.fake.calls) == 10
-    assert clock.elapsed == pytest.approx(10 / settings.SNIPER_PACER_START_RATE, rel=1e-6)
+    def busy_sniper_sleep(seconds):
+        clock.sleep(seconds)
+        pacer._last_foreground_at = clock.now  # a sweep request just went out
 
+    pacer.sleeper = busy_sniper_sleep
+    started = clock.now
+    pacer.acquire(background=True)
 
-# --- Circuit breaker ------------------------------------------------------
-
-def test_breaker_stops_the_walk_after_consecutive_failures(db, no_sleep, fast_pacer, monkeypatch):
-    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 5)
-    seed_tracks(db, 20)
-
-    sniper = make_sniper(default=BLOCKED)
-    summary = sniper.run_queue_segment(max_courses=20)
-
-    assert summary.breaker_tripped
-    assert summary.attempted == 5, "must stop at the threshold, not grind all 20"
-    assert summary.checked == 0
-    assert len(sniper.fake.searches) == 5
+    assert clock.now - started == pytest.approx(sniper_module.BACKGROUND_MAX_WAIT_SECONDS, abs=2.5)
 
 
-def test_breaker_resets_on_an_interleaved_success(db, no_sleep, fast_pacer, monkeypatch):
-    """Only *consecutive* failures trip the breaker."""
-    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 3)
-    seed_tracks(db, 6)
+def test_background_requests_run_at_full_rate_while_the_sniper_idles(clock):
+    pacer = make_pacer(clock)
+    for _ in range(5):
+        pacer.acquire(background=True)
 
-    # fail, fail, ok, fail, fail, ok - never three in a row
-    sniper = make_sniper([BLOCKED, BLOCKED, FULL, BLOCKED, BLOCKED, FULL])
-    summary = sniper.run_queue_segment(max_courses=6)
+    assert clock.elapsed == pytest.approx(5 / 0.5, rel=1e-6)
 
-    assert not summary.breaker_tripped
-    assert summary.attempted == 6
+
+def test_inventory_uses_the_background_lane(db_session):
+    from workers.inventory_scraper import InventoryScraper
+
+    with InventoryScraper() as scraper:
+        assert scraper.banner.throttle is sniper_module._pace_background
+
+
+# --- Sweeps ---------------------------------------------------------------
+
+def test_one_sweep_refreshes_every_tracked_course_with_one_listing_per_term(db, fast_pacer):
+    fake = CatalogBanner([
+        row("10001", "CS 18000", enrolled=28),
+        row("10002", "CS 25100", enrolled=30),
+        row("10003", "MA 26100", enrolled=10),
+        row("10004", "PHYS 17200", enrolled=29),
+        row("20001", "ECE 20001", term=FALL, enrolled=25),
+        row("20002", "MA 16500", term=FALL, enrolled=30),
+        row("99999", "CS 99000"),  # untracked, but in a listed subject
+    ])
+    for crn, code in (("10001", "CS 18000"), ("10002", "CS 25100"), ("10003", "MA 26100"),
+                      ("10004", "PHYS 17200")):
+        track(db, crn, code)
+    track(db, "20001", "ECE 20001", term=FALL)
+    track(db, "20002", "MA 16500", term=FALL)
+
+    summary = sweep(fake)
+
+    assert summary.checked == 6
+    assert summary.total_courses == 6
+    listings = fake.listing_searches
+    assert sorted((p["txt_term"], p["txt_subject"]) for p in listings) == [
+        (FALL, "ECE,MA"), (SPRING, "CS,MA,PHYS"),
+    ]
+    assert fake.searched_crns == [], "no per-CRN lookups for courses already read"
+    # One session per term and one search each; no reset is needed before a
+    # session's first search.
+    assert summary.requests == 4
+    assert summary.groups == summary.complete_groups == 2
+
+    seats = {c.crn: c.seats_remaining for c in db.query(models.Course).all()}
+    assert seats["10001"] == 2
+    assert seats["10003"] == 20
+    assert seats["20001"] == 5
+
+
+def test_a_listing_pages_across_several_pages(db, fast_pacer):
+    fake = CatalogBanner(big_catalog(count=1100))
+    track(db, "60000", "CS 10000")  # page 1
+    track(db, "60600", "CS 10000")  # page 2
+    last = track(db, "61099", "CS 10049")  # page 3
+    fake.set_enrolled("61099", 12)
+
+    summary = sweep(fake)
+
+    offsets = [int(p["pageOffset"]) for p in fake.listing_searches]
+    assert offsets == [0, BANNER_PAGE_SIZE, 2 * BANNER_PAGE_SIZE]
+    assert all(int(p["pageMaxSize"]) == BANNER_PAGE_SIZE for p in fake.listing_searches)
+    assert "/ssb/classSearch/resetDataForm" not in fake.paths(), "paging must not reset the search"
+    assert summary.pages == 3 and summary.complete_groups == 1
+    assert summary.checked == 3
+    db.refresh(last)
+    assert last.seats_remaining == 18
+
+
+def test_listings_reset_between_groups_and_never_repeat_the_subject_param(db, fast_pacer, monkeypatch):
+    """Two listings in one term share a session, so the second needs a reset."""
+    inventory(db, "ECE 30000", 2000)
+    fake = CatalogBanner([row("10001", "CS 18000"), row("10002", "ECE 20001")])
+    track(db, "10001", "CS 18000")
+    track(db, "10002", "ECE 20001")
+
+    summary = sweep(fake)
+
+    listings = fake.listing_searches
+    assert [(p["txt_subject"], p.get("txt_courseNumber")) for p in listings] == [
+        ("CS", None), ("ECE", "20001"),
+    ]
+    assert fake.paths().count("/ssb/classSearch/resetDataForm") == 1
+    assert all(isinstance(p["txt_subject"], str) for p in listings)
     assert summary.checked == 2
 
 
-def test_cancelled_sections_alone_do_not_trip_the_breaker(db, no_sleep, fast_pacer, monkeypatch):
-    """A run of cancelled sections is not a throttle and must not read as one."""
-    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 3)
-    seed_tracks(db, 5)
+def test_the_sweep_uses_the_planned_grouping(db, fast_pacer):
+    """A huge subject with one tracked course is fetched by course number."""
+    inventory(db, "ECE 30000", 1088)
+    inventory(db, "CS 25000", 300, crn_base=70000)
+    inventory(db, "MA 16100", 200, crn_base=80000)
+    fake = CatalogBanner([row("10001", "ECE 20001"), row("10002", "CS 18000"), row("10003", "MA 26100")])
+    for crn, code in (("10001", "ECE 20001"), ("10002", "CS 18000"), ("10003", "MA 26100")):
+        track(db, crn, code)
 
-    summary = make_sniper(default=GONE).run_queue_segment(max_courses=5)
+    summary = sweep(fake)
+
+    assert summary.planned_groups == 2
+    assert {(p["txt_subject"], p.get("txt_courseNumber")) for p in fake.listing_searches} == {
+        ("CS,MA", None), ("ECE", "20001"),
+    }
+    assert summary.checked == 3
+
+
+def test_cross_listed_section_writes_the_pool_limit(db, fast_pacer):
+    """CRN 29046: the cross-list pool (38) is tighter than its own seats (85)."""
+    real = next(r for r in load_json("subject_ece_page0.json")["data"] if r["courseReferenceNumber"] == "29046")
+    course = track(db, "29046", "ECE 30834")
+
+    sweep(CatalogBanner([real]))
+
+    db.refresh(course)
+    assert course.seats_capacity == 120
+    assert course.seats_enrolled == 35
+    assert course.seats_remaining == 38
+
+
+def test_every_http_request_goes_through_the_pacer(db, fast_pacer, clock):
+    """Session starts and resets cost requests too, so the pacer must see them."""
+    inventory(db, "ECE 30000", 2000)
+    fake = CatalogBanner([row("10001", "CS 18000"), row("10002", "ECE 20001"), row("20001", "MA 26100", term=FALL)])
+    track(db, "10001", "CS 18000")
+    track(db, "10002", "ECE 20001")
+    track(db, "20001", "MA 26100", term=FALL)
+
+    summary = sweep(fake)
+
+    # Spring: init, CS listing, reset, ECE 20001 listing. Fall: init, MA listing.
+    assert summary.requests == len(fake.calls) == 6
+    assert clock.elapsed == pytest.approx(len(fake.calls) / settings.SNIPER_PACER_START_RATE, rel=1e-6)
+
+
+def test_the_sweep_logs_one_line_with_requests_duration_and_courses(db, fast_pacer, caplog):
+    fake = CatalogBanner([row("10001"), row("10002", "MA 26100")])
+    track(db, "10001")
+    track(db, "10002", "MA 26100")
+
+    with caplog.at_level("INFO", logger="workers.sniper"):
+        sweep(fake)
+
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Sweep complete")]
+    assert len(lines) == 1
+    assert "refreshed 2/2 tracked course(s) with 2 request(s)" in lines[0]
+    assert "1 listing(s) (1 complete, 1 page(s))" in lines[0]
+
+
+# --- Section-gone semantics -----------------------------------------------
+
+def test_complete_listing_missing_a_crn_counts_toward_the_streak(db, fast_pacer, monkeypatch, sent_emails):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 3)
+    fake = CatalogBanner([row("10001")])
+    track(db, "10001")
+    gone = track(db, "10002")
+
+    for expected in (1, 2):
+        summary = sweep(fake)
+        db.refresh(gone)
+        assert gone.section_gone_streak == expected
+        assert gone.is_listed is True
+        assert summary.sections_delisted == 0
+    assert fake.searched_crns == [], "no CRN lookups before the delisting miss"
+
+    summary = sweep(fake)
+
+    db.refresh(gone)
+    assert fake.searched_crns == ["10002"], "the delisting miss is confirmed by CRN"
+    assert gone.is_listed is False
+    assert gone.delisted_at is not None
+    assert summary.sections_delisted == 1
+    assert [subject for _, subject, _ in sent_emails] == ["🚫 Section No Longer Offered: CS 18000"]
+
+
+def test_a_crn_that_moved_to_another_course_is_refiled_not_cancelled(db, fast_pacer, monkeypatch, sent_emails):
+    """The confirming lookup finds it under its new code, so nobody is told it is gone."""
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    fake = CatalogBanner([row("10001", "MA 26100"), row("10002", "STAT 35000", enrolled=20)])
+    track(db, "10001", "MA 26100")
+    moved = track(db, "10002", "MA 35000")
+
+    summary = sweep(fake)
+
+    db.refresh(moved)
+    assert moved.is_listed is True
+    assert moved.course_code == "STAT 35000"
+    assert moved.section_gone_streak == 0
+    assert moved.seats_remaining == 10
+    assert sent_emails == []
+    assert summary.sections_delisted == 0
+
+    fake.reset_calls()
+    sweep(fake)
+    assert sorted(p["txt_subject"] for p in fake.listing_searches) == ["MA,STAT"]
+
+
+def test_a_failed_page_means_a_partial_listing_and_counts_nothing(db, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    fake = CatalogBanner(big_catalog(count=1100))
+    early = track(db, "60001", "CS 10001")
+    gone = track(db, "69999", "CS 10002")
+    fake.set_enrolled("60001", 1)
+    fake.faults.append(fault_once(listing_page(BANNER_PAGE_SIZE), BLOCKED))
+
+    summary = sweep(fake)
+
+    db.refresh(gone)
+    db.refresh(early)
+    assert gone.section_gone_streak == 0 and gone.is_listed is True
+    assert early.seats_remaining == 29, "pages read before the failure still count"
+    assert summary.complete_groups == 0
+    assert summary.status_counts[CheckStatus.BLOCKED] == 1
+
+
+def test_a_total_count_mismatch_means_a_partial_listing(db, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    catalog = big_catalog(count=1100)
+    fake = CatalogBanner(catalog)
+    gone = track(db, "69999", "CS 10002")
+    # The second page reports one more section than the first: something was
+    # added mid-listing, so offsets shifted and a row may have been skipped.
+    fake.faults.append(fault_once(
+        listing_page(BANNER_PAGE_SIZE),
+        search_payload(catalog[BANNER_PAGE_SIZE:2 * BANNER_PAGE_SIZE], total=1101),
+    ))
+
+    summary = sweep(fake)
+
+    db.refresh(gone)
+    assert gone.section_gone_streak == 0
+    assert summary.complete_groups == 0
+
+
+def test_a_short_listing_counts_nothing(db, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    fake = CatalogBanner(big_catalog(count=1100))
+    gone = track(db, "69999", "CS 10002")
+    fake.faults.append(fault_once(listing_page(2 * BANNER_PAGE_SIZE), search_payload([], total=1100)))
+
+    summary = sweep(fake)
+
+    db.refresh(gone)
+    assert gone.section_gone_streak == 0
+    assert summary.complete_groups == 0
+
+
+def test_a_lost_session_mid_listing_reinitialises_and_never_counts_gone(db, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    fake = CatalogBanner(big_catalog(count=1100))
+    late = track(db, "61050", "CS 10000")
+    gone = track(db, "69999", "CS 10002")
+    fake.set_enrolled("61050", 3)
+    expired = []
+
+    def expire_before_second_page(params):
+        if not expired and listing_page(BANNER_PAGE_SIZE)(params):
+            expired.append(True)
+            fake.expire_sessions()
+        return None
+
+    fake.faults.append(expire_before_second_page)
+
+    summary = sweep(fake)
+
+    db.refresh(gone)
+    db.refresh(late)
+    assert fake.paths().count("/ssb/term/search") == 2, "re-initialised once"
+    assert late.seats_remaining == 27, "the rest of the listing is still read"
+    assert gone.section_gone_streak == 0 and gone.is_listed is True
+    assert summary.complete_groups == 0
+
+
+def test_an_empty_complete_listing_counts_its_tracked_sections_missing(db, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 3)
+    gone = track(db, "10002", "NUCL 49700")
+
+    summary = sweep(CatalogBanner([]))
+
+    db.refresh(gone)
+    assert summary.complete_groups == 1
+    assert gone.section_gone_streak == 1
+
+
+def test_one_bad_row_does_not_cost_the_page(db, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    bad = row("10002")
+    bad["seatsAvailable"] = "lots"
+    fake = CatalogBanner([row("10001", enrolled=20), bad])
+    good = track(db, "10001")
+    odd = track(db, "10002")
+
+    summary = sweep(fake)
+
+    db.refresh(good)
+    db.refresh(odd)
+    assert good.seats_remaining == 10
+    assert odd.is_listed is True and odd.section_gone_streak == 0, "present, just unreadable"
+    assert summary.complete_groups == 1
+    assert not runtime_state.systemic_failure
+
+
+def test_a_page_where_no_row_parses_is_a_parse_failure(db, fast_pacer):
+    bad = row("10001")
+    del bad["maximumEnrollment"]
+    track(db, "10001")
+
+    summary = sweep(CatalogBanner([bad]))
+
+    assert summary.status_counts == {CheckStatus.PARSE_FAILED: 1}
+    assert summary.complete_groups == 0
+    assert runtime_state.consecutive_parse_failures == 1
+
+
+def test_delisted_course_leaves_the_main_sweep(db, fast_pacer):
+    """Once delisted it must stop consuming the pacer's budget."""
+    track(db, "10001", "CS 18000", is_listed=False)
+    track(db, "10002", "MA 26100")
+    fake = CatalogBanner([row("10002", "MA 26100")])
+
+    summary = sweep(fake)
+
+    assert summary.total_courses == 1
+    assert [p["txt_subject"] for p in fake.listing_searches] == ["MA"]
+
+
+def test_a_delisted_course_that_is_listed_again_is_relisted(db, fast_pacer):
+    """Without the recheck tier a delisted section could never come back."""
+    course = track(db, "10001", is_listed=False)
+    course.delisted_at = utcnow()
+    course.section_gone_streak = 3
+    db.commit()
+
+    with make_sniper(CatalogBanner([row("10001", capacity=27, enrolled=27)])) as sniper:
+        summary = sniper.recheck_delisted_courses()
+
+    db.refresh(course)
+    assert summary.sections_relisted == 1
+    assert course.is_listed is True
+    assert course.delisted_at is None
+    assert course.section_gone_streak == 0
+    assert course.seats_capacity == 27, "and its seat data is live again"
+
+
+def test_recheck_tier_leaves_a_still_missing_section_delisted_and_silent(db, fast_pacer, sent_emails):
+    course = track(db, "10001", is_listed=False)
+    course.delisted_at = utcnow()
+    db.commit()
+
+    for _ in range(3):
+        with make_sniper(CatalogBanner([row("10009")])) as sniper:
+            summary = sniper.recheck_delisted_courses()
+
+    db.refresh(course)
+    assert summary.sections_relisted == 0
+    assert summary.complete_groups == 1
+    assert course.is_listed is False
+    assert sent_emails == [], "rechecking must not re-notify"
+
+
+def test_recheck_tier_is_rate_limited_by_its_interval(monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_DELISTED_RECHECK_SECONDS", 3600)
+
+    assert runtime_state.due_for_delisted_recheck(0.0) is True
+    assert runtime_state.due_for_delisted_recheck(1800.0) is False
+    assert runtime_state.due_for_delisted_recheck(3600.0) is True
+
+
+def test_one_transient_section_gone_lookup_does_not_delist(db, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 3)
+    course = track(db, "10001", checked=False)
+
+    with make_sniper(FakeBanner(search=[GONE])) as sniper:
+        sniper.run_fast_lane(sniper_module.SweepSummary())
+    db.refresh(course)
+    assert course.section_gone_streak == 1 and course.is_listed is True
+
+    sweep(CatalogBanner([row("10001")]))
+
+    db.refresh(course)
+    assert course.section_gone_streak == 0, "a good read resets the streak"
+
+
+def test_section_cancelled_notification_fires_once_per_user_per_course(db, fast_pacer, monkeypatch, sent_emails):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    track(db, "10002", users=(0, 1))
+    track(db, "10001")
+    fake = CatalogBanner([row("10001")])
+
+    sweep(fake)
+
+    assert sorted(to for to, _, _ in sent_emails) == ["student0@purdue.edu", "student1@purdue.edu"]
+    assert all("No Longer Offered" in subject for _, subject, _ in sent_emails)
+    logs = db.query(models.NotificationLog).filter_by(notification_type="section_cancelled").all()
+    assert len(logs) == 2 and all(log.status == "sent" for log in logs)
+
+    # Every later recheck must stay silent.
+    for _ in range(3):
+        with make_sniper(fake) as sniper:
+            sniper.recheck_delisted_courses()
+    assert len(sent_emails) == 2, "no re-notifying on subsequent sweeps"
+
+
+def test_a_failed_cancellation_email_is_retried(db, fast_pacer, monkeypatch):
+    """Only a *sent* log suppresses a retry, so a delivery outage is not silent."""
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    attempts = []
+    outcome = {"ok": False}
+
+    def fake_send(to, subject, html):
+        attempts.append(to)
+        return (True, None) if outcome["ok"] else (False, "resend down")
+
+    monkeypatch.setattr("workers.notifier.send_email_notification", fake_send)
+    course = track(db, "10002")
+    track(db, "10001")
+
+    sweep(CatalogBanner([row("10001")]))
+    assert len(attempts) == 1
+
+    outcome["ok"] = True
+    tracked = db.query(models.Track).filter_by(course_id=course.id).one()
+    retry = make_sniper(FakeBanner())
+    assert retry.notify_section_cancelled(tracked) is True
+    assert len(attempts) == 2
+    assert retry.notify_section_cancelled(tracked) is False
+    assert len(attempts) == 2
+
+
+# --- Notifications --------------------------------------------------------
+
+def test_first_reading_of_a_new_track_is_a_baseline_not_a_notification(db, fast_pacer, sent_emails):
+    """A new track carries the inventory's stale count; the first read must not alert."""
+    course = track(db, "10001", checked=False, notify_on_open=True)
+    tracked = db.query(models.Track).one()
+
+    summary = sweep(CatalogBanner([row("10001", enrolled=26)]))
+
+    db.refresh(tracked)
+    db.refresh(course)
+    assert summary.notifications_sent == 0
+    assert sent_emails == []
+    assert tracked.last_seats == 4
+    assert tracked.last_checked is not None
+    assert course.seats_remaining == 4
+
+
+def test_a_reading_after_a_long_gap_is_a_baseline(db, fast_pacer, sent_emails):
+    """After a long outage, "0 then, 4 now" is not news worth an alert."""
+    track(db, "10001", notify_on_open=True)
+    tracked = db.query(models.Track).one()
+    tracked.last_checked = utcnow() - timedelta(days=2)
+    db.commit()
+
+    summary = sweep(CatalogBanner([row("10001", enrolled=26)]))
+
+    assert summary.notifications_sent == 0
+    assert sent_emails == []
+
+
+def test_a_seat_opening_notifies_each_track_exactly_once(db, fast_pacer, sent_emails):
+    track(db, "10001", users=(0, 1), notify_on_open=True)
+    fake = CatalogBanner([row("10001", enrolled=30)])
+
+    assert sweep(fake).notifications_sent == 0, "still full"
+
+    fake.set_enrolled("10001", 27)
+    summary = sweep(fake)
+
+    assert summary.notifications_sent == 2
+    assert sorted(to for to, _, _ in sent_emails) == ["student0@purdue.edu", "student1@purdue.edu"]
+    assert all("SEAT OPEN" in subject for _, subject, _ in sent_emails)
+    logs = db.query(models.NotificationLog).filter_by(notification_type="seat_open").all()
+    assert len(logs) == 2
+
+    assert sweep(fake).notifications_sent == 0, "still open is not news"
+    assert len(sent_emails) == 2
+
+
+def test_a_seat_reading_through_the_fast_lane_and_a_listing_notifies_once(db, fast_pacer, sent_emails):
+    """Reading a course twice in one sweep must not double-notify."""
+    course = track(db, "10001", notify_on_open=True)
+    course.last_checked = None
+    db.commit()
+    fake = CatalogBanner([row("10001", enrolled=27)])
+
+    summary = sweep(fake)
+
+    assert fake.searched_crns == ["10001"], "read by CRN first, then again in the listing"
+    assert summary.notifications_sent == 1
+    assert len(sent_emails) == 1
+
+
+# --- New tracks -----------------------------------------------------------
+
+def test_never_read_courses_are_read_by_crn_before_the_listings(db, fast_pacer):
+    track(db, "10001")
+    track(db, "10002", "MA 26100", checked=False)
+    fake = CatalogBanner([row("10001"), row("10002", "MA 26100", enrolled=10)])
+
+    summary = sweep(fake)
+
+    assert fake.searches[0].get("txt_keywordlike") == "10002"
+    assert summary.single_checks == 1
+    assert summary.checked == 2
+
+
+def test_the_fast_lane_is_capped_so_a_burst_of_new_tracks_waits_for_its_listing(db, fast_pacer):
+    for i in range(sniper_module.FAST_LANE_MAX_PER_POLL + 4):
+        track(db, str(10000 + i), checked=False)
+    fake = CatalogBanner([row(str(10000 + i)) for i in range(sniper_module.FAST_LANE_MAX_PER_POLL + 4)])
+
+    summary = sweep(fake)
+
+    assert len(fake.searched_crns) == sniper_module.FAST_LANE_MAX_PER_POLL
+    assert summary.checked == sniper_module.FAST_LANE_MAX_PER_POLL + 4
+
+
+def test_a_track_created_mid_listing_is_read_within_seconds(db, fast_pacer, clock, monkeypatch):
+    """The API never calls Purdue, so the worker must notice new tracks fast,
+    even halfway through a long listing - without disturbing that listing."""
+    monkeypatch.setattr(settings, "SNIPER_NEW_TRACK_POLL_SECONDS", 1)
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 3)
+    catalog = big_catalog(count=1100) + [row("20001", "MA 26100", enrolled=5)]
+    fake = CatalogBanner(catalog)
+    track(db, "60001", "CS 10001")
+    gone = track(db, "69999", "CS 10002")
+    created = {}
+
+    def user_tracks_a_course(params):
+        if not created and listing_page(BANNER_PAGE_SIZE)(params):
+            created["course"] = track(db, "20001", "MA 26100", checked=False, users=(3,))
+            created["at"] = clock.now
+        return None
+
+    fake.faults.append(user_tracks_a_course)
+
+    summary = sweep(fake)
+
+    course = created["course"]
+    db.refresh(course)
+    db.refresh(gone)
+    assert course.seats_remaining == 25
+    order = [p.get("txt_keywordlike") or int(p["pageOffset"]) for p in fake.searches]
+    assert order == [0, BANNER_PAGE_SIZE, "20001", 2 * BANNER_PAGE_SIZE]
+    assert gone.section_gone_streak == 1, "the listing it interrupted is still complete"
+    assert summary.complete_groups == 1
+
+
+def test_idle_time_between_sweeps_runs_the_fast_lane(db, fast_pacer, clock, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_MIN_SWEEP_SECONDS", 60)
+    monkeypatch.setattr(settings, "SNIPER_NEW_TRACK_POLL_SECONDS", 20)
+    fake = CatalogBanner([row("10001"), row("10002", enrolled=1)])
+    track(db, "10001")
+
+    with make_sniper(fake) as sniper:
+        summary = sniper.run_sweep()
+        new = track(db, "10002", checked=False)
+        idle = sniper.wait_for_next_sweep(summary.started_at)
+
+    db.refresh(new)
+    assert new.seats_remaining == 29
+    assert idle.checked == 1
+    assert clock.now - summary.started_at == pytest.approx(60, abs=5)
+
+
+def test_tracks_in_every_open_term_are_swept(db, fast_pacer):
+    """Fall tracks keep working while Spring is current, until Fall is View Only."""
+    spring = track(db, "10000", term=SPRING)
+    fall = track(db, "20000", term=FALL)
+    track(db, "30000", term="202630")  # Summer 2026: View Only
+    track(db, "40000", term="202713")  # Winter 2026: open, but not Fall/Spring
+
+    keys = set(make_sniper(CatalogBanner()).load_tracked_courses())
+
+    assert keys == {(SPRING, spring.crn), (FALL, fall.crn)}
+
+
+def test_view_only_terms_are_not_swept(db, fast_pacer):
+    track(db, "10000", term="202620")  # Spring 2026: View Only
+
+    fake = CatalogBanner()
+    summary = sweep(fake)
+    assert summary.total_courses == 0
+    assert fake.calls == []
+
+
+# --- Breaker, systemic guard and backoff ----------------------------------
+
+def test_breaker_trips_on_consecutive_blocked_listings(db, no_sleep, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 2)
+    track(db, "10001", term=SPRING)
+    track(db, "20001", term=FALL)
+
+    summary = sweep(FakeBanner(default_search=BLOCKED))
+
+    assert summary.breaker_tripped
+    assert summary.attempted == 2
+    assert runtime_state.backoff_level == 1
+    assert runtime_state.backoff_remaining_seconds() > 0
+    assert runtime_state.pacer.rate < settings.SNIPER_PACER_START_RATE
+
+
+def test_the_breaker_count_carries_across_sweeps(db, no_sleep, fast_pacer, monkeypatch):
+    """A sweep is only a few calls, so a per-sweep count would never trip."""
+    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 3)
+    track(db, "10001")
+
+    tripped = [sweep(FakeBanner(default_search=BLOCKED)).breaker_tripped for _ in range(3)]
+
+    assert tripped == [False, False, True]
+
+
+def test_a_success_resets_the_breaker_count(db, no_sleep, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 2)
+    track(db, "10001")
+
+    sweep(FakeBanner(default_search=BLOCKED))
+    sweep(CatalogBanner([row("10001")]))
+    summary = sweep(FakeBanner(default_search=BLOCKED))
+
+    assert not summary.breaker_tripped
+
+
+def test_cancelled_sections_alone_do_not_trip_anything(db, fast_pacer, monkeypatch):
+    """A run of cancelled sections is not a throttle and must not read as one."""
+    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 1)
+    for i in range(5):
+        track(db, str(10000 + i), checked=False)
+
+    summary = sweep(FakeBanner(default_search=GONE))
 
     assert not summary.breaker_tripped
     assert not summary.systemic_failure
-    assert summary.status_counts[CheckStatus.SECTION_GONE] == 5
     assert runtime_state.pacer.rate == pytest.approx(settings.SNIPER_PACER_START_RATE), \
         "a dead CRN is not a reason to slow down"
 
 
-# --- Systemic parse-failure guard -----------------------------------------
-
 def test_consecutive_parse_failures_stop_contacting_purdue(db, no_sleep, fast_pacer, monkeypatch, caplog):
     """Banner 8's retirement produced two months of PARSE_FAILED, every one sent."""
     monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES", 3)
-    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 100)
-    seed_tracks(db, 10)
+    track(db, "10001", term=SPRING)
+    track(db, "20001", term=FALL)
 
-    sniper = make_sniper(default=UNPARSEABLE)
     with caplog.at_level("INFO", logger="workers.sniper"):
-        summary = sniper.run_queue_segment(max_courses=10)
+        first = sweep(FakeBanner(default_search=UNPARSEABLE))
+        second = sweep(FakeBanner(default_search=UNPARSEABLE))
 
-    assert summary.systemic_failure
-    assert summary.attempted == 3, "must stop at the threshold"
+    assert not first.systemic_failure
+    assert second.systemic_failure
+    assert second.attempted == 1, "must stop at the threshold"
     assert runtime_state.systemic_failure
     assert runtime_state.backoff_remaining_seconds() > 0, "and back off before trying again"
     critical = [r for r in caplog.records if r.levelname == "CRITICAL"]
     assert any("SYSTEMIC FAILURE" in r.getMessage() for r in critical)
 
 
-def test_after_a_systemic_trip_each_probe_is_a_single_request(db, no_sleep, fast_pacer, monkeypatch):
-    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES", 3)
-    seed_tracks(db, 10)
+def test_after_a_systemic_trip_each_probe_is_a_single_call(db, no_sleep, fast_pacer, monkeypatch):
+    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES", 2)
+    track(db, "10001", term=SPRING)
+    track(db, "20001", term=FALL)
+    sweep(FakeBanner(default_search=UNPARSEABLE))
+    assert runtime_state.systemic_failure
 
-    make_sniper(default=UNPARSEABLE).run_queue_segment(max_courses=10)
+    probe = sweep(FakeBanner(default_search=UNPARSEABLE))
 
-    probe = make_sniper(default=UNPARSEABLE)
-    summary = probe.run_queue_segment(max_courses=10)
-
-    assert summary.waited_for_backoff_seconds > 0, "the pause is waited out first"
-    assert summary.systemic_failure
-    assert summary.attempted == 1, "one failed probe re-trips immediately"
+    assert probe.waited_for_backoff_seconds > 0, "the pause is waited out first"
+    assert probe.systemic_failure
+    assert probe.attempted == 1, "one failed probe re-trips immediately"
 
 
 def test_a_good_read_clears_the_systemic_state(db, no_sleep, fast_pacer, monkeypatch):
-    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES", 3)
-    seed_tracks(db, 4)
-
-    make_sniper(default=UNPARSEABLE).run_queue_segment(max_courses=4)
+    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES", 1)
+    track(db, "10001")
+    sweep(FakeBanner(default_search=UNPARSEABLE))
     assert runtime_state.systemic_failure
 
-    summary = make_sniper(default=FULL).run_queue_segment(max_courses=2)
-    assert summary.checked == 2
+    summary = sweep(CatalogBanner([row("10001")]))
+
+    assert summary.checked == 1
     assert not runtime_state.systemic_failure
     assert runtime_state.consecutive_parse_failures == 0
 
 
-def test_interleaved_parse_failures_do_not_trip_the_guard(db, no_sleep, fast_pacer, monkeypatch):
-    """One odd row now and then is a bug to log, not a reason to stop."""
-    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES", 3)
-    seed_tracks(db, 6)
+def test_backoff_persists_across_snipers_and_clears_after_success(db, no_sleep, fast_pacer, monkeypatch):
+    """A fresh SeatSniper per sweep must still be suppressed."""
+    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 1)
+    track(db, "10001")
 
-    sniper = make_sniper([UNPARSEABLE, UNPARSEABLE, GONE, UNPARSEABLE, UNPARSEABLE, FULL])
-    summary = sniper.run_queue_segment(max_courses=6)
+    assert sweep(FakeBanner(default_search=BLOCKED)).breaker_tripped
+    assert runtime_state.backoff_level == 1
 
-    assert not summary.systemic_failure
-    assert summary.attempted == 6
+    summary = sweep(CatalogBanner([row("10001")]))
+
+    assert summary.waited_for_backoff_seconds > 0
+    assert no_sleep, "the backoff must actually be waited out, not skipped"
+    assert runtime_state.backoff_level == 0
+    assert runtime_state.backoff_remaining_seconds() == 0
+    assert runtime_state.last_success_at is not None
 
 
-# --- Backoff --------------------------------------------------------------
+def test_waiting_out_a_backoff_keeps_the_heartbeat_fresh(db, no_sleep, fast_pacer, monkeypatch):
+    """A long pause must not make a healthy, patient worker look dead."""
+    monkeypatch.setattr(settings, "SNIPER_SYSTEMIC_BACKOFF_SECONDS", 900.0)
+    track(db, "10001")
+    runtime_state.trip_systemic_backoff()
+
+    sweep(CatalogBanner([row("10001")]))
+
+    assert len(no_sleep) >= 15, "slept in chunks, not one 15 minute block"
+    assert max(no_sleep) <= sniper_module.BACKOFF_HEARTBEAT_INTERVAL_SECONDS
+    assert read_heartbeat(db)["state"] == "backing_off"
+
 
 def test_backoff_escalates_in_seconds_and_is_capped(monkeypatch):
     monkeypatch.setattr(settings, "SNIPER_BACKOFF_MAX_SECONDS", 300.0)
@@ -473,434 +1073,93 @@ def test_backoff_escalates_in_seconds_and_is_capped(monkeypatch):
     assert runtime_state.backoff_level == 8
 
 
-def test_backoff_persists_across_snipers_and_clears_after_success(db, no_sleep, fast_pacer, monkeypatch):
-    """A fresh SeatSniper per refresh must still be suppressed."""
-    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 3)
-    seed_tracks(db, 10)
-
-    # Trip the breaker and arm backoff.
-    summary_one = make_sniper(default=BLOCKED).run_queue_segment(max_courses=10)
-    assert summary_one.breaker_tripped
-    assert runtime_state.backoff_level == 1
-    assert runtime_state.backoff_remaining_seconds() > 0
-
-    # A brand new instance must wait the backoff out before its first request.
-    summary_two = make_sniper(default=FULL).run_queue_segment(max_courses=2)
-    assert summary_two.waited_for_backoff_seconds > 0
-    assert no_sleep, "the backoff must actually be waited out, not skipped"
-
-    # And the first success clears it.
-    assert runtime_state.backoff_level == 0
-    assert runtime_state.backoff_remaining_seconds() == 0
-    assert runtime_state.last_success_at is not None
-
-
-def test_waiting_out_a_backoff_keeps_the_heartbeat_fresh(db, no_sleep, fast_pacer, monkeypatch):
-    """A long pause must not make a healthy, patient worker look dead."""
-    monkeypatch.setattr(settings, "SNIPER_SYSTEMIC_BACKOFF_SECONDS", 900.0)
-    seed_tracks(db, 1)
-    runtime_state.trip_systemic_backoff()
-
-    make_sniper(default=FULL).run_queue_segment(max_courses=1)
-
-    assert len(no_sleep) >= 15, "slept in chunks, not one 15 minute block"
-    assert max(no_sleep) <= sniper_module.BACKOFF_HEARTBEAT_INTERVAL_SECONDS
-    assert read_heartbeat(db)["state"] == "backing_off"
-
-
-# --- Rotation and priority ------------------------------------------------
-
-def test_rotation_visits_every_course_without_starving_the_tail(db, no_sleep, fast_pacer):
-    """The queue cursor survives across segments, so no course is starved."""
-    seed_tracks(db, 10)
-
-    seen = []
-    for _ in range(5):  # five segments of 2 courses each
-        sniper = make_sniper(default=FULL)
-        sniper.run_queue_segment(max_courses=2)
-        seen.extend(sniper.fake.searched_crns)
-
-    assert len(seen) == 10
-    assert len(set(seen)) == 10, "every course visited exactly once across the pass"
-
-
-def test_rotation_wraps_and_starts_the_next_pass(db, no_sleep, fast_pacer):
-    """The walk is continuous: reaching the end of the queue starts over."""
-    seed_tracks(db, 3)
-    sniper = make_sniper(default=FULL)
-    summary = sniper.run_queue_segment(max_courses=7)
-
-    crns = sniper.fake.searched_crns
-    assert summary.attempted == 7
-    assert crns[:3] == crns[3:6], "the second pass repeats the first, in order"
-    assert len(set(crns)) == 3
-
-
-def test_a_segment_is_bounded_by_its_deadline(db, fast_pacer, clock, no_sleep):
-    """The refresh deadline is what ends a segment, not a request budget."""
-    seed_tracks(db, 50)
-    sniper = make_sniper(default=FULL)
-
-    # The pacer's virtual clock is the same one `run_queue_segment` reads.
-    sniper.run_queue_segment(deadline=clock.monotonic() + 30.0)
-
-    # At 0.5 req/s and two requests per check, thirty seconds is about 7 checks.
-    assert 6 <= len(sniper.fake.searches) <= 9
-
-
-def test_never_checked_courses_jump_the_queue(db, no_sleep, fast_pacer):
-    """A brand-new track gets its first reading before the rotation resumes."""
-    seed_tracks(db, 5)
-    fresh = seed_tracks(db, 1, checked=False, crn_base=30000)[0]
-
-    sniper = make_sniper(default=FULL)
-    sniper.run_queue_segment(max_courses=1)
-
-    assert sniper.fake.searched_crns == [fresh.crn]
-
-
-def test_tracks_created_mid_segment_are_picked_up_without_a_reload(db, no_sleep, fast_pacer, monkeypatch):
-    """The API no longer checks new tracks itself, so the worker must notice them fast."""
-    monkeypatch.setattr(settings, "SNIPER_NEW_TRACK_POLL_SECONDS", 1)
-    seed_tracks(db, 5)
-
-    created = {}
-
-    def answer(params):
-        # After the first check, a user tracks a new course.
-        if not created:
-            created["course"] = seed_tracks(db, 1, checked=False, crn_base=40000)[0]
-        return FULL(params)
-
-    sniper = make_sniper(default=answer)
-    sniper.run_queue_segment(max_courses=3)
-
-    assert created["course"].crn in sniper.fake.searched_crns[:2]
-
-
-# --- Terms ----------------------------------------------------------------
-
-def test_tracks_in_every_open_term_are_walked(db, no_sleep, fast_pacer):
-    """Fall tracks keep working while Spring is current, until Fall is View Only."""
-    spring = seed_tracks(db, 1, term_code="202720", crn_base=10000)[0]
-    fall = seed_tracks(db, 1, term_code="202710", crn_base=20000)[0]
-    seed_tracks(db, 1, term_code="202630", crn_base=30000)  # Summer 2026: View Only
-    seed_tracks(db, 1, term_code="202713", crn_base=40000)  # Winter 2026: open, but not Fall/Spring
-
-    sniper = make_sniper()
-    keys = set(sniper.load_tracked_courses())
-
-    assert keys == {("202720", spring.crn), ("202710", fall.crn)}
-
-
-def test_view_only_terms_are_not_walked(db, no_sleep, fast_pacer):
-    seed_tracks(db, 2, term_code="202620")  # Spring 2026: View Only
-
-    summary = make_sniper().run_queue_segment(max_courses=5)
-    assert summary.total_courses == 0
-
-
-def test_each_open_term_is_searched_in_its_own_term(db, no_sleep, fast_pacer):
-    seed_tracks(db, 1, term_code="202720", crn_base=10000)
-    seed_tracks(db, 1, term_code="202710", crn_base=20000)
-
-    sniper = make_sniper(default=FULL)
-    sniper.run_queue_segment(max_courses=2)
-
-    assert {p["txt_term"] for p in sniper.fake.searches} == {"202720", "202710"}
-
-
-# --- Notifications --------------------------------------------------------
-
-def test_first_check_of_a_new_track_is_a_baseline_not_a_notification(db, no_sleep, fast_pacer, sent_emails):
-    """A new track carries the inventory's stale count; the first read must not alert."""
-    course = seed_tracks(db, 1, checked=False)[0]
-    track = db.query(models.Track).one()
-    track.notify_on_open = True
-    db.commit()
-
-    summary = make_sniper(default=OPEN).run_queue_segment(max_courses=1)
-
-    db.refresh(track)
-    db.refresh(course)
-    assert summary.notifications_sent == 0
-    assert sent_emails == []
-    assert track.last_seats == 4
-    assert track.last_checked is not None
-    assert course.seats_remaining == 4
-
-
-def test_seat_open_fires_on_a_real_transition_after_the_baseline(db, no_sleep, fast_pacer, sent_emails):
-    seed_tracks(db, 1, checked=False)
-    track = db.query(models.Track).one()
-    track.notify_on_open = True
-    db.commit()
-
-    make_sniper(default=FULL).run_queue_segment(max_courses=1)   # baseline: 0
-    assert sent_emails == []
-
-    summary = make_sniper(default=OPEN).run_queue_segment(max_courses=1)  # 0 -> 4
-
-    assert summary.notifications_sent == 1
-    assert any("SEAT OPEN" in subject for _, subject, _ in sent_emails)
-
-
-def test_a_reading_after_a_long_gap_is_a_baseline(db, no_sleep, fast_pacer, sent_emails):
-    """After a long outage, "0 then, 4 now" is not news worth an alert."""
-    seed_tracks(db, 1)
-    track = db.query(models.Track).one()
-    track.notify_on_open = True
-    track.last_checked = utcnow() - timedelta(days=60)
-    db.commit()
-
-    summary = make_sniper(default=OPEN).run_queue_segment(max_courses=1)
-
-    assert summary.notifications_sent == 0
-    assert sent_emails == []
-
-
-def test_seat_open_notification_still_fires(db, no_sleep, fast_pacer, sent_emails):
-    """The cancellation and baseline branches must not disturb the alerts that matter."""
-    seed_tracks(db, 1)
-    track = db.query(models.Track).one()
-    track.notify_on_open = True
-    db.commit()
-
-    summary = make_sniper(default=OPEN).run_queue_segment(max_courses=1)
-
-    assert summary.notifications_sent == 1
-    assert any("SEAT OPEN" in subject for _, subject, _ in sent_emails)
-
-
-# --- Cancelled sections ---------------------------------------------------
-
-def test_one_transient_section_gone_does_not_delist(db, no_sleep, fast_pacer, monkeypatch):
-    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 3)
-    course = seed_tracks(db, 1)[0]
-
-    make_sniper([GONE, FULL]).run_queue_segment(max_courses=2)
-
-    db.refresh(course)
-    assert course.is_listed is True
-    assert course.delisted_at is None
-    assert course.section_gone_streak == 0, "a good read resets the streak"
-
-
-def test_section_is_delisted_only_after_n_consecutive_misses(db, no_sleep, fast_pacer, monkeypatch, sent_emails):
-    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 3)
-    course = seed_tracks(db, 1)[0]
-
-    for expected_streak in (1, 2):
-        summary = make_sniper([GONE]).run_queue_segment(max_courses=1)
-        db.refresh(course)
-        assert course.is_listed is True
-        assert course.section_gone_streak == expected_streak
-        assert summary.sections_delisted == 0
-
-    summary = make_sniper([GONE]).run_queue_segment(max_courses=1)
-
-    db.refresh(course)
-    assert course.is_listed is False
-    assert course.delisted_at is not None
-    assert summary.sections_delisted == 1
-
-
-def test_a_lost_session_never_counts_toward_delisting(db, no_sleep, fast_pacer, monkeypatch):
-    """pathMode null looks like "zero results" but says nothing about the section."""
-    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
-    course = seed_tracks(db, 1)[0]
-
-    lost = load_json("session_lost.json")
-    make_sniper([lost, lost]).run_queue_segment(max_courses=1)
-
-    db.refresh(course)
-    assert course.is_listed is True
-    assert course.section_gone_streak == 0
-
-
-def test_delisted_course_leaves_the_main_queue(db, no_sleep, fast_pacer, monkeypatch, sent_emails):
-    """Once delisted it must stop consuming the pacer's budget."""
-    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
-    courses = seed_tracks(db, 2)
-    courses[0].is_listed = False
-    courses[0].delisted_at = utcnow()
-    db.commit()
-
-    sniper = make_sniper([GONE])
-    summary = sniper.run_queue_segment(max_courses=1)
-
-    assert summary.total_courses == 1
-    assert sniper.fake.searched_crns == [courses[1].crn]
-
-
-def test_a_delisted_course_that_parses_again_is_relisted(db, no_sleep, fast_pacer):
-    """Without the recheck tier a delisted section could never come back."""
-    course = seed_tracks(db, 1)[0]
-    course.is_listed = False
-    course.delisted_at = utcnow()
-    course.section_gone_streak = 4
-    db.commit()
-
-    summary = make_sniper(default=FULL).recheck_delisted_courses()
-
-    db.refresh(course)
-    assert summary.sections_relisted == 1
-    assert course.is_listed is True
-    assert course.delisted_at is None
-    assert course.section_gone_streak == 0
-    assert course.seats_capacity == 27, "and its seat data is live again"
-
-
-def test_recheck_tier_leaves_a_still_missing_section_delisted(db, no_sleep, fast_pacer, sent_emails):
-    course = seed_tracks(db, 1)[0]
-    course.is_listed = False
-    course.delisted_at = utcnow()
-    db.commit()
-
-    summary = make_sniper([GONE]).recheck_delisted_courses()
-
-    db.refresh(course)
-    assert summary.sections_relisted == 0
-    assert course.is_listed is False
-    assert sent_emails == [], "rechecking must not re-notify"
-
-
-def test_recheck_tier_is_rate_limited_by_its_interval(monkeypatch):
-    monkeypatch.setattr(settings, "SNIPER_DELISTED_RECHECK_SECONDS", 3600)
-
-    assert runtime_state.due_for_delisted_recheck(0.0) is True
-    assert runtime_state.due_for_delisted_recheck(1800.0) is False
-    assert runtime_state.due_for_delisted_recheck(3600.0) is True
-
-
-def test_section_cancelled_notification_fires_once_per_user_per_course(db, no_sleep, fast_pacer, monkeypatch):
-    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
-    sent = []
-    monkeypatch.setattr(
-        "workers.notifier.send_email_notification",
-        lambda to, subject, html: (sent.append((to, subject)), (True, None))[1],
-    )
-
-    seed_tracks(db, 1, users=2)
-
-    make_sniper([GONE]).run_queue_segment(max_courses=1)
-
-    assert len(sent) == 2, "both trackers hear about it once"
-    assert {to for to, _ in sent} == {"student0-10000@purdue.edu", "student1-10000@purdue.edu"}
-    assert all("No Longer Offered" in subject for _, subject in sent)
-
-    logs = db.query(models.NotificationLog).filter_by(notification_type="section_cancelled").all()
-    assert len(logs) == 2
-    assert all(log.status == "sent" for log in logs)
-
-    # Every later recheck must stay silent.
-    for _ in range(3):
-        make_sniper([GONE]).recheck_delisted_courses()
-
-    assert len(sent) == 2, "no re-notifying on subsequent sweeps"
-
-
-def test_a_failed_cancellation_email_is_retried(db, no_sleep, fast_pacer, monkeypatch):
-    """Only a *sent* log suppresses a retry, so a delivery outage is not silent."""
-    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
-    attempts = []
-    outcome = {"ok": False}
-
-    def fake_send(to, subject, html):
-        attempts.append(to)
-        return (True, None) if outcome["ok"] else (False, "resend down")
-
-    monkeypatch.setattr("workers.notifier.send_email_notification", fake_send)
-
-    course = seed_tracks(db, 1)[0]
-
-    make_sniper([GONE]).run_queue_segment(max_courses=1)
-    assert len(attempts) == 1
-
-    outcome["ok"] = True
-    track = db.query(models.Track).filter_by(course_id=course.id).one()
-    retry = make_sniper([])
-    assert retry.notify_section_cancelled(track) is True
-    assert len(attempts) == 2
-
-    assert retry.notify_section_cancelled(track) is False
-    assert len(attempts) == 2
+def test_pacer_state_survives_across_sniper_constructions(db, no_sleep, fast_pacer):
+    """Per-instance pacer state would reset every sweep and buy nothing."""
+    track(db, "10001")
+    sweep(FakeBanner(search=[BLOCKED]))
+    cut_rate = runtime_state.pacer.rate
+    assert cut_rate == pytest.approx(settings.SNIPER_PACER_START_RATE * 0.70)
+
+    sweep(CatalogBanner([row("10001")]))
+
+    assert runtime_state.pacer.rate == pytest.approx(cut_rate)
 
 
 # --- Observability --------------------------------------------------------
 
-def test_dead_segment_logs_at_critical_with_the_dominant_reason(db, no_sleep, fast_pacer, monkeypatch, caplog):
+def test_dead_sweep_logs_at_critical_with_the_dominant_reason(db, no_sleep, fast_pacer, monkeypatch, caplog):
     """`Courses checked: 0/469` must never again read as a normal cycle."""
     monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 100)
-    seed_tracks(db, 6)
+    track(db, "10001", term=SPRING)
+    track(db, "20001", term=FALL)
 
-    sniper = make_sniper(default=BLOCKED)
     with caplog.at_level("INFO", logger="workers.sniper"):
-        summary = sniper.run_queue_segment(max_courses=6)
+        summary = sweep(FakeBanner(default_search=BLOCKED))
 
     assert summary.checked == 0
     assert summary.dominant_failure is CheckStatus.BLOCKED
-
     critical = [r for r in caplog.records if r.levelname == "CRITICAL"]
-    assert critical, "a dead segment must escalate above INFO"
+    assert critical, "a dead sweep must escalate above INFO"
     assert "SNIPER NOT FUNCTIONING" in critical[0].getMessage()
     assert "blocked" in critical[0].getMessage()
 
 
-def test_healthy_segment_does_not_log_above_info(db, no_sleep, fast_pacer, caplog):
-    seed_tracks(db, 3)
+def test_healthy_sweep_does_not_log_above_info(db, fast_pacer, caplog):
+    for crn in ("10001", "10002", "10003"):
+        track(db, crn)
 
-    sniper = make_sniper(default=FULL)
     with caplog.at_level("INFO", logger="workers.sniper"):
-        summary = sniper.run_queue_segment(max_courses=3)
+        summary = sweep(CatalogBanner([row("10001"), row("10002"), row("10003")]))
 
     assert summary.checked == 3
     assert not [r for r in caplog.records if r.levelno > 20]
 
 
-def test_empty_track_list_is_not_reported_as_a_failure(db, no_sleep, caplog):
-    sniper = make_sniper([])
+def test_empty_track_list_is_not_reported_as_a_failure(db, caplog):
     with caplog.at_level("INFO", logger="workers.sniper"):
-        summary = sniper.run_queue_segment(max_courses=5)
+        summary = sweep(CatalogBanner())
 
     assert summary.total_courses == 0
     assert summary.attempted == 0
     assert not [r for r in caplog.records if r.levelno > 20]
 
 
-def test_sweep_completion_is_reported_once_per_full_pass(db, no_sleep, fast_pacer, caplog):
-    seed_tracks(db, 4)
-    sniper = make_sniper(default=FULL)
-
-    with caplog.at_level("INFO", logger="workers.sniper"):
-        sniper.run_queue_segment(max_courses=9)
-
-    sweeps = [r for r in caplog.records if "Full sweep complete" in r.getMessage()]
-    assert len(sweeps) == 2, "nine checks over four courses is two full sweeps"
-    assert runtime_state.last_sweep_seconds is not None
-
-
-def test_heartbeat_records_the_segment(db, no_sleep, fast_pacer):
-    seed_tracks(db, 2)
-    sniper = make_sniper([FULL, BLOCKED])
-    summary = sniper.run_queue_segment(max_courses=2)
-    sniper.write_heartbeat("running", summary)
+def test_heartbeat_records_the_sweep(db, fast_pacer):
+    track(db, "10001")
+    track(db, "10002")
+    with make_sniper(CatalogBanner([row("10001"), row("10002")])) as sniper:
+        summary = sniper.run_sweep()
+        sniper.write_heartbeat("running", summary)
 
     beat = read_heartbeat(db)
     assert beat["state"] == "running"
     assert beat["written_at"]
     assert beat["last_success_at"]
-    assert beat["segment"]["status_counts"] == {"ok": 1, "blocked": 1}
+    assert beat["last_sweep_seconds"] is not None
+    assert beat["sweep"]["courses_refreshed"] == 2
+    assert beat["sweep"]["requests"] == 2
+    assert beat["sweep"]["groups"] == 1
+    assert beat["sweep"]["status_counts"] == {"ok": 1}
 
 
-def test_staleness_percentiles_report_the_user_visible_number(db, no_sleep, fast_pacer):
-    courses = seed_tracks(db, 4)
+def test_heartbeats_between_sweeps_keep_the_last_sweep(db, fast_pacer):
+    """An idle or mid-sweep heartbeat must not erase what the last sweep did."""
+    track(db, "10001")
+    with make_sniper(CatalogBanner([row("10001")])) as sniper:
+        sniper.run_sweep()
+        sniper.write_heartbeat("idle")
+
+    assert read_heartbeat(db)["sweep"]["courses_refreshed"] == 1
+
+
+def test_staleness_percentiles_report_the_user_visible_number(db, fast_pacer):
+    courses = [track(db, str(10000 + i)) for i in range(4)]
     now = utcnow()
     for course, minutes in zip(courses, (1, 5, 10, 40)):
         course.last_checked = now - timedelta(minutes=minutes)
     db.commit()
 
-    stats = make_sniper([]).staleness_percentiles()
+    stats = make_sniper(CatalogBanner()).staleness_percentiles()
 
     assert stats["courses"] == 4
     assert stats["never_checked"] == 0
@@ -908,11 +1167,12 @@ def test_staleness_percentiles_report_the_user_visible_number(db, no_sleep, fast
     assert stats["max_seconds"] == pytest.approx(40 * 60, abs=5)
 
 
-def test_staleness_counts_courses_that_have_never_been_checked(db, no_sleep, fast_pacer):
+def test_staleness_counts_courses_that_have_never_been_checked(db, fast_pacer):
     """CRN 24805 had never been successfully checked at all."""
-    seed_tracks(db, 3, checked=False)
+    for i in range(3):
+        track(db, str(10000 + i), checked=False)
 
-    stats = make_sniper([]).staleness_percentiles()
+    stats = make_sniper(CatalogBanner()).staleness_percentiles()
 
     assert stats["courses"] == 3
     assert stats["never_checked"] == 3

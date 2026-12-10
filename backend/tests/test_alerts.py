@@ -12,7 +12,7 @@ def health(healthy, reasons=None):
         "reasons": [] if healthy else (reasons or ["the worker heartbeat is stale"]),
         "term": {"code": "202720", "name": "Spring 2027", "source": "banner", "checked_terms": ["202720"]},
         "tracked_courses": 3,
-        "heartbeat": {"pacer_rate": 0.5, "segment": {"status_counts": {"parse_failed": 12}}},
+        "heartbeat": {"pacer_rate": 0.5, "sweep": {"status_counts": {"parse_failed": 12}}},
     }
 
 
@@ -83,14 +83,14 @@ def test_healthcheck_ping_only_when_configured(monkeypatch):
     assert pinged == ["https://hc.example/ping/abc"]
 
 
-def test_report_segment_pings_only_when_healthy(db_session, monkeypatch):
+def test_report_sweep_pings_only_when_healthy(db_session, monkeypatch):
     pings = []
     monkeypatch.setattr(alerts, "ping_healthcheck", lambda: pings.append(1))
 
     monkeypatch.setattr(alerts, "compute_sniper_health", lambda db: health(False))
-    alerts.report_segment(db_session)
+    alerts.report_sweep(db_session)
     assert pings == []
 
     monkeypatch.setattr(alerts, "compute_sniper_health", lambda db: health(True))
-    alerts.report_segment(db_session)
+    alerts.report_sweep(db_session)
     assert pings == [1]

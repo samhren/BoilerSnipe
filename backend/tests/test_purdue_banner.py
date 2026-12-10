@@ -10,10 +10,12 @@ import pytest
 import requests
 
 from workers.purdue_banner import (
+    LISTING_SESSION_HEADROOM_SECONDS,
     SESSION_MAX_AGE_SECONDS,
     BannerClient,
     BannerError,
     CheckStatus,
+    ListingPage,
     format_clock,
     looks_like_f5_rejection,
     parse_section,
@@ -21,6 +23,7 @@ from workers.purdue_banner import (
 from tests.fakes import (
     F5_REJECTION_PAGE,
     NON_JSON_PAGE,
+    CatalogBanner,
     FakeBanner,
     FakeResponse,
     load_json,
@@ -364,6 +367,146 @@ def test_a_wrong_subject_row_means_stale_search_state():
 def test_an_empty_subject_is_an_empty_complete_listing():
     fake = FakeBanner(search=[load_json("keyword_no_match.json")])
     assert make_client(fake).fetch_subject_sections("202720", "XYZ") == []
+
+
+def test_a_listing_that_shifts_mid_paging_is_not_a_complete_subject():
+    """A repeated CRN means offsets moved under us and some row was skipped."""
+    rows = [section_row(str(20000 + i), subject="ECE") for i in range(3)]
+    fake = FakeBanner(search=[search_payload(rows[:2], total=4), search_payload(rows[1:3], total=4)])
+
+    with pytest.raises(BannerError, match="repeated CRN"):
+        make_client(fake).fetch_subject_sections("202720", "ECE")
+
+
+def test_a_subject_whose_total_changes_mid_paging_raises():
+    rows = [section_row(str(20000 + i), subject="ECE") for i in range(3)]
+    fake = FakeBanner(search=[search_payload(rows[:2], total=3), search_payload(rows[2:3], total=4),
+                              search_payload([], total=4)])
+
+    with pytest.raises(BannerError):
+        make_client(fake).fetch_subject_sections("202720", "ECE")
+
+
+# --- Multi-subject and course-number listings -----------------------------
+
+def test_real_multi_subject_page_parses():
+    """A real `txt_subject=AAS,ASAM` answer for 202710, trimmed to 4 of its 8 rows.
+
+    Live, totalCount was 8: AAS's 6 sections plus ASAM's 2.
+    """
+    page = load_json("listing_aas_asam.json")
+    assert page["totalCount"] == 8
+    page["totalCount"] = len(page["data"])
+    fake = FakeBanner(search=[page])
+
+    pages = list(make_client(fake).iter_listing_pages("202710", ["AAS", "ASAM"]))
+
+    assert len(pages) == 1
+    parsed = pages[0].parse()
+    assert not parsed.bad_rows
+    assert {s.subject for s in parsed.sections} == {"AAS", "ASAM"}
+    # The ASAM sections are cross-listed with one seat left in each pool.
+    assert {s.crn: s.seats_remaining for s in parsed.sections} == {
+        "22015": 15, "24396": 7, "19080": 1, "27791": 1,
+    }
+
+
+def test_a_multi_subject_listing_sends_one_comma_list():
+    """A repeated txt_subject parameter answers an empty listing, so never send one."""
+    fake = CatalogBanner([section_row("1", subject="CS"), section_row("2", subject="MA"),
+                          section_row("3", subject="ECE")])
+
+    pages = list(make_client(fake).iter_listing_pages("202720", ["cs", "MA"]))
+
+    assert [p["txt_subject"] for p in fake.searches] == ["CS,MA"]
+    assert "txt_courseNumber" not in fake.searches[0]
+    assert sorted(r["courseReferenceNumber"] for r in pages[0].rows) == ["1", "2"]
+
+
+def test_a_course_number_listing():
+    fake = CatalogBanner([section_row("1", subject="ECE", course_number="20001"),
+                          section_row("2", subject="ECE", course_number="20002")])
+
+    pages = list(make_client(fake).iter_listing_pages("202720", ["ECE"], course_number="20001"))
+
+    assert fake.searches[0]["txt_courseNumber"] == "20001"
+    assert [r["courseReferenceNumber"] for r in pages[0].rows] == ["1"]
+
+
+def test_a_course_number_listing_takes_one_subject():
+    with pytest.raises(ValueError):
+        list(make_client(CatalogBanner()).iter_listing_pages("202720", ["CS", "MA"], course_number="1"))
+
+
+def test_a_row_from_another_course_means_stale_search_state():
+    fake = FakeBanner(search=[search_payload([section_row("1", subject="ECE", course_number="20002")])])
+
+    with pytest.raises(BannerError) as excinfo:
+        list(make_client(fake).iter_listing_pages("202720", ["ECE"], course_number="20001"))
+    assert excinfo.value.status is CheckStatus.PARSE_FAILED
+
+
+def test_an_empty_listing_yields_one_empty_page():
+    """Callers need to see an empty answer to treat it as a complete listing."""
+    pages = list(make_client(CatalogBanner()).iter_listing_pages("202720", ["NUCL"]))
+
+    assert len(pages) == 1
+    assert pages[0].rows == [] and pages[0].total == 0
+
+
+def test_pages_report_the_session_that_served_them():
+    fake = CatalogBanner([section_row(str(i), subject="CS") for i in range(5)])
+    client = make_client(fake)
+    seen = []
+    for page in client.iter_listing_pages("202720", ["CS"], page_size=2):
+        seen.append(page.session_id)
+        if len(seen) == 1:
+            fake.expire_sessions()
+
+    assert len(seen) == 3
+    assert seen[0] != seen[1] == seen[2]
+
+
+def test_a_listing_starts_on_a_session_with_headroom():
+    """The 25-minute renewal must not land halfway through a listing."""
+    clock = Clock()
+    fake = CatalogBanner([section_row("1", subject="CS")])
+    client = make_client(fake, clock=clock)
+    client.get_section("202720", "1")
+    clock.now += SESSION_MAX_AGE_SECONDS - LISTING_SESSION_HEADROOM_SECONDS + 1
+
+    client.get_section("202720", "1")
+    assert fake.paths().count("/ssb/term/search") == 1, "a single lookup can still use it"
+
+    list(client.iter_listing_pages("202720", ["CS"]))
+    assert fake.paths().count("/ssb/term/search") == 2
+
+
+def test_unparseable_rows_are_reported_not_fatal():
+    good = section_row("1")
+    bad = section_row("2")
+    bad["enrollment"] = None
+    page = ListingPage(offset=0, total=3, rows=[good, bad, "junk"], session_id="s")
+
+    parsed = page.parse()
+
+    assert [s.crn for s in parsed.sections] == ["1"]
+    assert [crn for crn, _ in parsed.bad_rows] == ["2", None]
+
+
+def test_sibling_clients_keep_separate_sessions():
+    fake = CatalogBanner([section_row("1"), section_row("2", course_number="25100")])
+    main = make_client(fake)
+    fast = main.sibling()
+
+    pages = main.iter_listing_pages("202720", ["CS"], page_size=1)
+    first = next(pages)
+    assert fast.get_section("202720", "2").ok
+    second = next(pages)
+
+    assert [first.rows[0]["courseReferenceNumber"], second.rows[0]["courseReferenceNumber"]] == ["1", "2"]
+    assert first.session_id == second.session_id
+    assert main.request_count == 3 and fast.request_count == 2
 
 
 # --- Terms ----------------------------------------------------------------

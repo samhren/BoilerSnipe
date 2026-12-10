@@ -58,8 +58,8 @@ class Settings(BaseSettings):
     # documented and has not been measured - and should not be measured with
     # bursts. The pacer starts conservatively and converges with AIMD:
     # multiplicative decrease on a block, additive increase after a clean run.
-    # Rates count every HTTP request; one seat check is a reset plus a search,
-    # so 0.5 req/s is roughly one check every four seconds.
+    # Rates count every HTTP request: a sweep costs a reset plus one request
+    # per 500-section page for each listing (see app.sweep_plan).
     SNIPER_PACER_START_RATE: float = 0.5
     SNIPER_PACER_MIN_RATE: float = 0.2
     SNIPER_PACER_MAX_RATE: float = 0.9
@@ -70,20 +70,23 @@ class Settings(BaseSettings):
     SNIPER_PACER_INCREASE_STEP: float = 0.02
     SNIPER_PACER_INCREASE_AFTER: int = 25
 
-    # How often the continuous worker reloads the tracked-course queue, so new
-    # tracks are picked up without restarting the process.
-    SNIPER_COURSE_REFRESH_SECONDS: int = 300
-    # How often, within a segment, the worker looks for brand-new tracks so
-    # their first check does not wait for the next queue reload.
-    SNIPER_NEW_TRACK_POLL_SECONDS: int = 20
+    # Sweeps - one bulk refresh of every tracked course - start at most this
+    # often. A sweep that takes longer is followed by the next one directly;
+    # with a small tracked list this is what bounds the request volume.
+    SNIPER_MIN_SWEEP_SECONDS: int = 60
+    # How often the worker looks for brand-new tracks, during a sweep and
+    # between sweeps, so their first reading does not wait for a sweep.
+    SNIPER_NEW_TRACK_POLL_SECONDS: int = 5
     # How often delisted courses are rechecked so Purdue can restore them.
     SNIPER_DELISTED_RECHECK_SECONDS: int = 3600
-    # Consecutive "no such section" reads before a section is treated as
-    # cancelled. One miss is not enough to tell a user their class is gone.
+    # Consecutive "no such section" reads - a CRN lookup, or a complete
+    # listing of its group without it - before a section is treated as
+    # cancelled. One miss is not enough to tell a user their class is gone,
+    # and the last one is always confirmed by a CRN lookup.
     SNIPER_SECTION_GONE_THRESHOLD: int = 3
 
-    # Consecutive blocked/network failures before the worker stops walking the
-    # queue instead of firing more requests into an active block.
+    # Consecutive blocked/network failures before the worker stops the sweep
+    # instead of firing more requests into an active block.
     SNIPER_MAX_CONSECUTIVE_FAILURES: int = 5
     # Ceiling for the exponential backoff applied after the breaker trips.
     SNIPER_BACKOFF_MAX_SECONDS: float = 300.0
@@ -108,7 +111,7 @@ class Settings(BaseSettings):
     # stops functioning and once when it recovers.
     ALERT_EMAIL: Optional[str] = None
     # Optional dead-man's switch (e.g. a healthchecks.io URL). The worker GETs
-    # it after every healthy segment, so a silent worker raises an alarm.
+    # it after every healthy sweep, so a silent worker raises an alarm.
     HEALTHCHECK_PING_URL: Optional[str] = None
 
     INVENTORY_SUBJECTS: str = ",".join(DEFAULT_INVENTORY_SUBJECTS)

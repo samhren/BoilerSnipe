@@ -10,7 +10,7 @@ const About = () => {
         </p>
 
         <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 space-y-6 text-slate-600">
-          <p className="text-sm text-slate-500">Last updated: July 2026</p>
+          <p className="text-sm text-slate-500">Last updated: December 2026</p>
 
           <section>
             <h2 className="text-xl font-semibold text-slate-800 mb-3">What BoilerSnipe is</h2>
@@ -28,18 +28,18 @@ const About = () => {
           <section>
             <h2 className="text-xl font-semibold text-slate-800 mb-3">What data we access</h2>
             <p className="mb-2">
-              We read publicly available course pages from Purdue's self-service scheduling system
-              at <code className="text-sm bg-slate-100 px-1.5 py-0.5 rounded">selfservice.mypurdue.purdue.edu</code>.
-              These pages are served to anyone on the internet without logging in.
+              We read Purdue's public "Browse Classes" class search at{' '}
+              <code className="text-sm bg-slate-100 px-1.5 py-0.5 rounded break-all">apps.mypurdue.purdue.edu/StudentRegistrationSsb</code>,
+              which is served to anyone on the internet without logging in.
             </p>
-            <p className="mb-2">From those pages we read only:</p>
+            <p className="mb-2">From its search results we keep only:</p>
             <ul className="list-disc list-outside space-y-1 pl-5">
               <li>The course listing (CRN, course code, title, instructor, meeting time, section)</li>
-              <li>The "Registration Availability" table (seat capacity, seats taken, seats remaining)</li>
+              <li>Seat counts (capacity, seats taken, seats available, and the cross-list pool's seats available)</li>
             </ul>
             <p className="mt-2">
               We do not read, store, or transmit any personal information about any student from
-              Purdue's systems, because none is present on the pages we read.
+              Purdue's systems, because none is present in the results we read.
             </p>
           </section>
 
@@ -47,13 +47,19 @@ const About = () => {
             <h2 className="text-xl font-semibold text-slate-800 mb-3">How often we request pages</h2>
             <ul className="list-disc list-outside space-y-1 pl-5">
               <li>
-                Seat checks run on a fixed interval (currently every 5 minutes) and only for course
-                sections that at least one signed-in user is actively tracking. We do not poll the
-                full catalog for seat counts.
+                Seat checks run continuously, and only for course sections that at least one
+                signed-in user is actively tracking. Instead of looking each section up on its own,
+                we search the subjects that contain tracked sections, up to 500 sections per
+                request, and start a new round at most once a minute. That takes a few dozen
+                requests per round where one-by-one lookups took over a thousand.
               </li>
               <li>
-                A course listing for the current term is collected when our background worker
-                starts, and optionally on a weekly schedule, to keep search results current.
+                All requests share one adaptive limit: at most 0.9 requests per second, usually
+                0.5, slowing down immediately if Purdue's servers push back.
+              </li>
+              <li>
+                A course listing for the current term is collected when the term changes, and
+                optionally on a weekly schedule, to keep search results current.
               </li>
             </ul>
             <p className="mt-2">

@@ -97,6 +97,59 @@ def test_tracks_with_no_recent_successful_check_are_503(client, world):
     assert any("staleness budget" in r for r in response.json()["reasons"])
 
 
+def test_staleness_budget_is_minutes_scaled_to_the_planned_sweep(monkeypatch):
+    """The per-CRN budget for ~650 tracks was ~3.6 hours; a sweep plan is a few dozen requests."""
+    from app import health
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "SNIPER_PACER_MIN_RATE", 0.2)
+    monkeypatch.setattr(settings, "SNIPER_MIN_SWEEP_SECONDS", 60)
+
+    # Two terms of the stand-in production mix: ~36 + ~10 requests.
+    assert health.expected_sweep_seconds(46) == pytest.approx(230.0)
+    assert health.staleness_budget_seconds(46) == health.STALENESS_FLOOR_SECONDS
+    # A tiny tracked list is bounded below by the gap between sweeps, then the floor.
+    assert health.expected_sweep_seconds(2) == 60.0
+    assert health.staleness_budget_seconds(0) == health.STALENESS_FLOOR_SECONDS
+    # A much larger tracked list scales: two sweeps at the pacer's floor rate.
+    assert health.staleness_budget_seconds(400) == pytest.approx(2 * 400 / 0.2)
+    assert health.STALENESS_FLOOR_SECONDS <= 600
+
+
+def test_health_reports_the_planned_sweep(client, world):
+    body = client.get("/api/health/sniper").json()
+
+    assert body["planned_listings"] == 1
+    assert body["planned_requests_per_sweep"] == 2
+    assert body["stale_after_seconds"] == 600
+    assert body["expected_sweep_seconds"] >= 60
+
+
+def test_a_course_unread_for_fifteen_minutes_is_stale(client, world):
+    """Under the per-CRN budget this would have passed for hours."""
+    course = world["course"]
+    course.last_checked = utcnow() - timedelta(minutes=15)
+    world["db"].commit()
+
+    response = client.get("/api/health/sniper")
+    assert response.status_code == 503
+    assert any("staleness budget" in r for r in response.json()["reasons"])
+
+
+def test_a_section_pending_cancellation_does_not_count_as_stale(client, world):
+    """Banner stopped listing it; the sniper counts the misses every sweep, so
+    its old last reading is not starvation. On deploy this would otherwise
+    raise a DOWN alert for every section already on its way out."""
+    course = world["course"]
+    course.last_checked = utcnow() - timedelta(hours=3)
+    course.section_gone_streak = 1
+    world["db"].commit()
+
+    response = client.get("/api/health/sniper")
+    assert response.status_code == 200
+    assert response.json()["pending_cancellation"] == 1
+
+
 def test_a_long_tracked_course_never_checked_is_503(client, world):
     db = world["db"]
     db.add(models.Track(

@@ -9,7 +9,9 @@ whose fetch failed delists nothing, because a partial or failed listing says
 nothing about which sections still exist.
 
 Requests share the sniper's adaptive pacer, because the worker's seat checks
-and its inventory hit the same rate-limited host from the same IP.
+and its inventory hit the same rate-limited host from the same IP. The
+inventory is a background caller: it yields to the sniper's sweeps, so a long
+run over every subject cannot stretch how stale tracked seat counts get.
 """
 
 import logging
@@ -73,8 +75,8 @@ class InventoryScraper:
     def __init__(self, banner: Optional[BannerClient] = None):
         self.db = SessionLocal()
         if banner is None:
-            from workers.sniper import _pace
-            banner = BannerClient(throttle=_pace)
+            from workers.sniper import _pace_background
+            banner = BannerClient(throttle=_pace_background)
         self.banner = banner
 
     def scrape_term_subjects(

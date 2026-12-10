@@ -220,15 +220,15 @@ It is what gets appended to the CORS allowlist in `app/main.py`, and omitting it
 | `FRONTEND_URL` | Public frontend origin, appended to the CORS allowlist | Yes (Prod) |
 | `ALLOWED_HOSTS` | Trusted Host allowlist, use `*` when behind a reverse proxy | No |
 | `ALERT_EMAIL` | Admin address that gets one email when the sniper stops functioning and one when it recovers. Unset disables alerts. | Recommended (Prod) |
-| `HEALTHCHECK_PING_URL` | Dead-man's switch URL (e.g. healthchecks.io), pinged after every healthy sniper segment | No |
+| `HEALTHCHECK_PING_URL` | Dead-man's switch URL (e.g. healthchecks.io), pinged after every healthy sniper sweep | No |
 | `BANNER_BASE_URL` | Purdue Banner 9 class search base URL (default: `https://apps.mypurdue.purdue.edu/StudentRegistrationSsb`) | No |
-| `SNIPER_PACER_START_RATE` | Requests per second the worker starts at; a seat check is two requests (default: `0.5`) | No |
+| `SNIPER_PACER_START_RATE` | Requests per second the worker starts at (default: `0.5`) | No |
 | `SNIPER_PACER_MIN_RATE` | Floor the adaptive pacer will not back off below (default: `0.2`) | No |
 | `SNIPER_PACER_MAX_RATE` | Ceiling the adaptive pacer will not climb above (default: `0.9`) | No |
 | `SNIPER_PACER_RECOVERY_SECONDS` | Idle pause after Purdue throttles us (default: `15.0`) | No |
-| `SNIPER_COURSE_REFRESH_SECONDS` | How often the worker reloads the tracked-course queue (default: `300`) | No |
-| `SNIPER_NEW_TRACK_POLL_SECONDS` | How often a running segment looks for brand-new tracks (default: `20`) | No |
-| `SNIPER_SECTION_GONE_THRESHOLD` | Consecutive "no such section" reads before a section is treated as cancelled (default: `3`) | No |
+| `SNIPER_MIN_SWEEP_SECONDS` | Shortest gap between the starts of two bulk sweeps of every tracked course (default: `60`) | No |
+| `SNIPER_NEW_TRACK_POLL_SECONDS` | How often the worker looks for brand-new tracks to read by CRN (default: `5`) | No |
+| `SNIPER_SECTION_GONE_THRESHOLD` | Consecutive "no such section" reads (complete listings without it, confirmed by a CRN lookup) before a section is treated as cancelled (default: `3`) | No |
 | `SNIPER_DELISTED_RECHECK_SECONDS` | How often cancelled sections are rechecked for relisting (default: `3600`) | No |
 | `SNIPER_BACKOFF_MAX_SECONDS` | Ceiling for the circuit breaker's exponential backoff (default: `300`) | No |
 | `SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES` | Unparseable Banner responses in a row before the worker stops contacting Purdue (default: `10`) | No |
@@ -277,10 +277,10 @@ The background worker does three things to keep load on Purdue's servers low:
     - Updates the local database with every section, its schedule, and its seat counts.
 
 3.  **Seat Sniper (Continuous)**:
-    - Walks the courses users are actively tracking, in every open Fall or Spring term, one CRN per check.
-    - Never-checked courses go first; a track's first reading is a baseline, never an alert.
+    - Sweeps the courses users are actively tracking, in every open Fall or Spring term, in bulk: a few multi-subject listings of up to 500 sections per request, so every tracked course is refreshed every couple of minutes.
+    - Brand-new tracks are read by CRN within seconds; a track's first reading is a baseline, never an alert.
     - Triggers notifications immediately upon status change.
-    - Writes a heartbeat every segment. `GET /api/health/sniper` returns 503 when the sniper is not functioning, and `ALERT_EMAIL` is emailed once per incident.
+    - Writes a heartbeat every sweep. `GET /api/health/sniper` returns 503 when the sniper is not functioning, and `ALERT_EMAIL` is emailed once per incident.
 
 ---
 
