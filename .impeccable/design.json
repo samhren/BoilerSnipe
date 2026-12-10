@@ -1,0 +1,829 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T19:52:03+00:00",
+  "title": "Design System: BoilerSnipe",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Concrete Ground (day game)",
+        "canonical": "#ecebe6",
+        "source": "rgb(var(--ground)) in index.css",
+        "tonalRamp": [
+          "#0c0b08",
+          "#22221e",
+          "#3e3d39",
+          "#5e5e59",
+          "#81807c",
+          "#a6a5a0",
+          "#cbcbc6",
+          "#f0eee9"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface (day game)",
+        "canonical": "#fbfaf7",
+        "source": "rgb(var(--surface)) in index.css",
+        "tonalRamp": [
+          "#0c0b09",
+          "#22221f",
+          "#3e3d3b",
+          "#5e5d5b",
+          "#81807d",
+          "#a5a4a2",
+          "#cbcac7",
+          "#efeeeb"
+        ]
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Surface Raised (day game)",
+        "canonical": "#f3f2ee",
+        "source": "rgb(var(--surface-2)) in index.css",
+        "tonalRamp": [
+          "#0c0b09",
+          "#22221f",
+          "#3e3d3a",
+          "#5e5e5a",
+          "#81807d",
+          "#a5a5a1",
+          "#cbcac7",
+          "#efeeea"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline (day game)",
+        "canonical": "#d9d7d0",
+        "source": "rgb(var(--line)) in index.css",
+        "tonalRamp": [
+          "#0c0b07",
+          "#23221c",
+          "#3f3d37",
+          "#5f5e58",
+          "#82807a",
+          "#a6a59e",
+          "#cccac4",
+          "#f0eee7"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong (day game)",
+        "canonical": "#bdbab2",
+        "source": "rgb(var(--line-strong)) in index.css",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#22221f",
+          "#3e3d39",
+          "#5f5d59",
+          "#82807a",
+          "#a7a49d",
+          "#cdcac3",
+          "#f1eee7"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink (day game)",
+        "canonical": "#141517",
+        "source": "rgb(var(--ink)) in index.css",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#212224",
+          "#3c3d3f",
+          "#5c5e60",
+          "#7f8083",
+          "#a3a4a7",
+          "#c9cacd",
+          "#edeef1"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted (day game)",
+        "canonical": "#4a4944",
+        "source": "rgb(var(--ink-2)) in index.css",
+        "tonalRamp": [
+          "#0c0b07",
+          "#23221d",
+          "#3e3d38",
+          "#5f5e58",
+          "#81807b",
+          "#a6a59f",
+          "#cccbc5",
+          "#f0efe8"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint (day game)",
+        "canonical": "#68665f",
+        "source": "rgb(var(--faint)) in index.css",
+        "tonalRamp": [
+          "#0c0b08",
+          "#23221d",
+          "#3f3d38",
+          "#5f5e57",
+          "#82807a",
+          "#a6a59f",
+          "#cccac5",
+          "#f0eeea"
+        ]
+      },
+      "old-gold": {
+        "role": "secondary",
+        "displayName": "Old Gold (day game)",
+        "canonical": "#cfb991",
+        "source": "rgb(var(--gold)) in index.css",
+        "tonalRamp": [
+          "#0f0a04",
+          "#272114",
+          "#453c2a",
+          "#695c45",
+          "#8e7e61",
+          "#b6a27e",
+          "#ddc8a1",
+          "#ffecca"
+        ]
+      },
+      "old-gold-ink": {
+        "role": "secondary",
+        "displayName": "Old Gold Ink (day game)",
+        "canonical": "#7a5c00",
+        "source": "rgb(var(--gold-ink)) in index.css",
+        "tonalRamp": [
+          "#130900",
+          "#2d1f00",
+          "#4d3a06",
+          "#765900",
+          "#987c3d",
+          "#b9a26d",
+          "#dcc89d",
+          "#fdedc9"
+        ]
+      },
+      "rush-gold": {
+        "role": "primary",
+        "displayName": "Rush Gold (day game)",
+        "canonical": "#daaa00",
+        "source": "rgb(var(--rush)) in index.css",
+        "tonalRamp": [
+          "#130900",
+          "#2d2000",
+          "#4c3a05",
+          "#745a04",
+          "#9d7b19",
+          "#c79f2c",
+          "#f1c54f",
+          "#ffedc2"
+        ]
+      },
+      "rush-gold-hover": {
+        "role": "primary",
+        "displayName": "Rush Gold Hover (day game)",
+        "canonical": "#e8ba16",
+        "source": "rgb(var(--rush-hover)) in index.css",
+        "tonalRamp": [
+          "#120a00",
+          "#2b2000",
+          "#4c3b00",
+          "#725b0d",
+          "#9a7d1f",
+          "#c89f07",
+          "#f1c539",
+          "#feeec2"
+        ]
+      },
+      "open-green": {
+        "role": "seat-state",
+        "displayName": "Open Green (text) (day game)",
+        "canonical": "#196e40",
+        "source": "rgb(var(--open)) in index.css",
+        "tonalRamp": [
+          "#001004",
+          "#002a12",
+          "#094a28",
+          "#1b6f41",
+          "#4f9167",
+          "#7db48e",
+          "#aad8b8",
+          "#d4f9df"
+        ]
+      },
+      "open-green-fill": {
+        "role": "seat-state",
+        "displayName": "Open Green (fill) (day game)",
+        "canonical": "#237a4c",
+        "source": "rgb(var(--open-fill)) in index.css",
+        "tonalRamp": [
+          "#001004",
+          "#002a14",
+          "#0a492a",
+          "#186f43",
+          "#399561",
+          "#6db889",
+          "#9ddcb3",
+          "#c9feda"
+        ]
+      },
+      "limited-orange": {
+        "role": "seat-state",
+        "displayName": "Limited Orange (text) (day game)",
+        "canonical": "#9e4b00",
+        "source": "rgb(var(--limited)) in index.css",
+        "tonalRamp": [
+          "#1c0300",
+          "#3a1600",
+          "#602d05",
+          "#8e4712",
+          "#b76a37",
+          "#d79269",
+          "#f7bc99",
+          "#feeadf"
+        ]
+      },
+      "limited-orange-fill": {
+        "role": "seat-state",
+        "displayName": "Limited Orange (fill) (day game)",
+        "canonical": "#e88014",
+        "source": "rgb(var(--limited-fill)) in index.css",
+        "tonalRamp": [
+          "#1a0400",
+          "#361900",
+          "#5d3005",
+          "#8b4b09",
+          "#b96920",
+          "#ed8726",
+          "#fdba88",
+          "#ffeadb"
+        ]
+      },
+      "full-grey": {
+        "role": "seat-state",
+        "displayName": "Full Grey (day game)",
+        "canonical": "#78766f",
+        "source": "rgb(var(--full)) in index.css",
+        "tonalRamp": [
+          "#0c0b08",
+          "#23221e",
+          "#3e3d38",
+          "#5f5e57",
+          "#828079",
+          "#a6a59e",
+          "#cccac5",
+          "#f0eeea"
+        ]
+      },
+      "empty-seat": {
+        "role": "seat-state",
+        "displayName": "Empty Seat (day game)",
+        "canonical": "#d9d7d0",
+        "source": "rgb(var(--seat)) in index.css",
+        "tonalRamp": [
+          "#0c0b07",
+          "#23221c",
+          "#3f3d37",
+          "#5f5e58",
+          "#82807a",
+          "#a6a59e",
+          "#cccac4",
+          "#f0eee7"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Danger (day game)",
+        "canonical": "#b42318",
+        "source": "rgb(var(--danger)) in index.css",
+        "tonalRamp": [
+          "#220000",
+          "#480000",
+          "#750b06",
+          "#ab1e13",
+          "#cf5243",
+          "#ee8070",
+          "#fcb7ab",
+          "#fee9e5"
+        ]
+      },
+      "danger-tint": {
+        "role": "status",
+        "displayName": "Danger Tint (day game)",
+        "canonical": "#fdecea",
+        "source": "rgb(var(--danger-tint)) in index.css",
+        "tonalRamp": [
+          "#0d0a0a",
+          "#242120",
+          "#403c3b",
+          "#635c5b",
+          "#877e7d",
+          "#ada1a0",
+          "#d5c7c5",
+          "#fbeae8"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night Ground",
+        "canonical": "#0f1012",
+        "source": "tailwind colors.night",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#202224",
+          "#3c3d3f",
+          "#5c5e60",
+          "#7f8083",
+          "#a3a4a7",
+          "#c9cacd",
+          "#edeef1"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Surface (night game)",
+        "canonical": "#17191c",
+        "source": "rgb(var(--surface)) in index.css",
+        "tonalRamp": [
+          "#090b0e",
+          "#202225",
+          "#3b3d41",
+          "#5b5e61",
+          "#7e8084",
+          "#a2a5a9",
+          "#c8cbcf",
+          "#eceff3"
+        ]
+      },
+      "night-surface-raised": {
+        "role": "neutral",
+        "displayName": "Surface Raised (night game)",
+        "canonical": "#1e2024",
+        "source": "rgb(var(--surface-2)) in index.css",
+        "tonalRamp": [
+          "#090b0f",
+          "#202226",
+          "#3b3d42",
+          "#5b5e62",
+          "#7e8085",
+          "#a2a5aa",
+          "#c8cad0",
+          "#eceef4"
+        ]
+      },
+      "night-hairline": {
+        "role": "neutral",
+        "displayName": "Hairline (night game)",
+        "canonical": "#2a2d31",
+        "source": "rgb(var(--line)) in index.css",
+        "tonalRamp": [
+          "#090b0f",
+          "#1f2226",
+          "#3a3d42",
+          "#5a5e62",
+          "#7d8085",
+          "#a1a5aa",
+          "#c7cbd0",
+          "#ebeff4"
+        ]
+      },
+      "night-hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong (night game)",
+        "canonical": "#3e4147",
+        "source": "rgb(var(--line-strong)) in index.css",
+        "tonalRamp": [
+          "#090b0f",
+          "#1f2226",
+          "#3a3d43",
+          "#5b5e63",
+          "#7e8085",
+          "#a2a5a9",
+          "#c9cace",
+          "#edeef1"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Ink (night game)",
+        "canonical": "#ebe9e3",
+        "source": "rgb(var(--ink)) in index.css",
+        "tonalRamp": [
+          "#0c0b07",
+          "#23221d",
+          "#3f3d38",
+          "#5f5d58",
+          "#82807b",
+          "#a6a49f",
+          "#cccac5",
+          "#f0eee8"
+        ]
+      },
+      "night-ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted (night game)",
+        "canonical": "#a8a59d",
+        "source": "rgb(var(--ink-2)) in index.css",
+        "tonalRamp": [
+          "#0c0b09",
+          "#23221f",
+          "#3e3d39",
+          "#5f5d58",
+          "#828079",
+          "#a7a49c",
+          "#cdcac3",
+          "#f1eee8"
+        ]
+      },
+      "night-ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint (night game)",
+        "canonical": "#8a877f",
+        "source": "rgb(var(--faint)) in index.css",
+        "tonalRamp": [
+          "#0c0b08",
+          "#23211e",
+          "#3f3d38",
+          "#605d57",
+          "#838078",
+          "#a7a49d",
+          "#cdcac4",
+          "#f0eee9"
+        ]
+      },
+      "night-rush-gold-hover": {
+        "role": "primary",
+        "displayName": "Rush Gold Hover (night game)",
+        "canonical": "#ecc01e",
+        "source": "rgb(var(--rush-hover)) in index.css",
+        "tonalRamp": [
+          "#120a00",
+          "#2b2000",
+          "#4b3b03",
+          "#715b11",
+          "#9b7c00",
+          "#c6a010",
+          "#f1c630",
+          "#ffeebc"
+        ]
+      },
+      "night-open-green": {
+        "role": "seat-state",
+        "displayName": "Open Green (text) (night game)",
+        "canonical": "#5fbf86",
+        "source": "rgb(var(--open)) in index.css",
+        "tonalRamp": [
+          "#001004",
+          "#022a15",
+          "#15482c",
+          "#2c6c47",
+          "#449364",
+          "#5dbb83",
+          "#8ee0ac",
+          "#c6ffd9"
+        ]
+      },
+      "night-limited-orange": {
+        "role": "seat-state",
+        "displayName": "Limited Orange (text) (night game)",
+        "canonical": "#f59a3e",
+        "source": "rgb(var(--limited)) in index.css",
+        "tonalRamp": [
+          "#190500",
+          "#351a00",
+          "#5b3100",
+          "#864e10",
+          "#b36d23",
+          "#e38e37",
+          "#ffba7d",
+          "#feebda"
+        ]
+      },
+      "night-empty-seat": {
+        "role": "seat-state",
+        "displayName": "Empty Seat (night game)",
+        "canonical": "#2c2f34",
+        "source": "rgb(var(--seat)) in index.css",
+        "tonalRamp": [
+          "#090b0f",
+          "#1f2227",
+          "#3a3d42",
+          "#5a5e63",
+          "#7d8086",
+          "#a1a5ab",
+          "#c7cbd1",
+          "#ebeff5"
+        ]
+      },
+      "night-danger": {
+        "role": "status",
+        "displayName": "Danger (night game)",
+        "canonical": "#f97066",
+        "source": "rgb(var(--danger)) in index.css",
+        "tonalRamp": [
+          "#200000",
+          "#410a09",
+          "#6a211d",
+          "#983b35",
+          "#ca564e",
+          "#fc756a",
+          "#feb5ad",
+          "#fee9e6"
+        ]
+      },
+      "night-danger-tint": {
+        "role": "status",
+        "displayName": "Danger Tint (night game)",
+        "canonical": "#341816",
+        "source": "rgb(var(--danger-tint)) in index.css",
+        "tonalRamp": [
+          "#190404",
+          "#341816",
+          "#503532",
+          "#705754",
+          "#907a78",
+          "#b2a09e",
+          "#d5c7c5",
+          "#f6eceb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The home hero headline only; 3rem on phones, 4.5rem from 640px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles; 1.875rem on phones, 2.25rem from 640px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Course codes on tracking cards, step titles, long-form h2."
+      },
+      "seat-count": {
+        "displayName": "Seat Count",
+        "purpose": "Remaining-seat figure on tracking cards; 1.5rem in section rows."
+      },
+      "course-code": {
+        "displayName": "Course Code",
+        "purpose": "Course codes on search rows."
+      },
+      "time": {
+        "displayName": "Time",
+        "purpose": "Meeting times and GPA figures."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Sentences; long-form capped at 70ch."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Metadata, summaries, buttons, chips, nav links."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase ticket field labels, table headers, day headers, seat-state labels."
+      }
+    },
+    "themes": {
+      "mechanism": "data-theme attribute on <html>; :root holds day game, :root[data-theme='dark'] holds night game; RGB channels so Tailwind opacity modifiers work",
+      "default": "system (prefers-color-scheme), remembered in localStorage key theme as system | light | dark",
+      "prePaint": "inline script in frontend/index.html sets data-theme before first paint",
+      "themeColor": {
+        "light": "#ecebe6",
+        "dark": "#0f1012"
+      }
+    },
+    "shadows": [
+      {
+        "name": "ticket-lift",
+        "value": "0 18px 50px rgb(0 0 0 / 0.12)",
+        "night": "0 24px 60px rgb(0 0 0 / 0.45)",
+        "purpose": "Home hero example ticket only."
+      },
+      {
+        "name": "active-block",
+        "value": "0 2px 8px rgb(0 0 0 / 0.25)",
+        "purpose": "Active week-grid block, paired with a 2px Rush ring."
+      },
+      {
+        "name": "segment",
+        "value": "0 1px 2px rgb(0 0 0 / 0.12)",
+        "purpose": "Selected theme-toggle segment."
+      },
+      {
+        "name": "thumb",
+        "value": "0 1px 2px rgb(0 0 0 / 0.3)",
+        "purpose": "Notification switch thumb."
+      }
+    ],
+    "focus": [
+      {
+        "name": "focus-outline",
+        "value": "2px solid rgb(var(--rush)); outline-offset 2px",
+        "purpose": "Global :focus-visible."
+      },
+      {
+        "name": "input-focus",
+        "value": "border rgb(var(--rush)); ring 2px rgb(var(--rush) / 0.3)",
+        "purpose": "Inputs."
+      },
+      {
+        "name": "highlight-ring",
+        "value": "ring 2px rgb(var(--rush)), offset 2px rgb(var(--ground))",
+        "purpose": "Tracking card reached from the week schedule, 1.6s."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Chevron rotation and switch thumb travel."
+      },
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Color, opacity, and ring transitions on buttons, chips, rows, week blocks."
+      },
+      {
+        "name": "duration-turn",
+        "value": "200ms",
+        "purpose": "Disclosure chevron rotation."
+      },
+      {
+        "name": "duration-card",
+        "value": "300ms",
+        "purpose": "Tracking card highlight ring."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation and transition durations 0.01ms, scroll-behavior auto",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ],
+    "gradeScale": {
+      "ceiling": 0.6,
+      "purpose": "Every grade chart shares the fixed 0 to 60% scale; bars past it draw full height with a notch."
+    },
+    "seatThresholds": {
+      "open": "remaining > 5",
+      "limited": "1 to 5 remaining",
+      "full": "0 remaining",
+      "unchecked": "API reports 999 (untracked section)",
+      "source": "frontend/src/lib/seats.js"
+    },
+    "iconGrid": {
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.75,
+      "linecap": "round",
+      "source": "frontend/src/components/Icon.jsx"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one Rush-gold action in a view.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Search</button>",
+      "css": ":host{--ground:236 235 230;--surface:251 250 247;--surface-2:243 242 238;--line:217 215 208;--line-strong:189 186 178;--ink:20 21 23;--ink-2:74 73 68;--faint:104 102 95;--gold:207 185 145;--gold-ink:122 92 0;--rush:218 170 0;--rush-hover:232 186 22;--open:25 110 64;--open-fill:47 143 91;--limited:158 75 0;--limited-fill:232 128 20;--full:120 118 111;--seat:217 215 208;--danger:180 35 24;--danger-tint:253 236 234;font-family:Barlow,system-ui,sans-serif;font-feature-settings:'tnum' 1;color:rgb(var(--ink));} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;padding:10px 16px;font:600 14px/20px Barlow,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;transition:background-color 150ms,color 150ms;} .ds-btn:focus-visible{outline:2px solid rgb(var(--rush));outline-offset:2px;} .ds-btn:disabled{opacity:.5;cursor:not-allowed;} .ds-btn-primary{background:rgb(var(--rush));color:#0f1012;} .ds-btn-primary:hover{background:rgb(var(--rush-hover));} .ds-btn-primary:active{background:rgb(var(--rush));}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Bordered surface button; also the Track button in section tables.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15L6 16.5Z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/></svg>Track</button>",
+      "css": ":host{--ground:236 235 230;--surface:251 250 247;--surface-2:243 242 238;--line:217 215 208;--line-strong:189 186 178;--ink:20 21 23;--ink-2:74 73 68;--faint:104 102 95;--gold:207 185 145;--gold-ink:122 92 0;--rush:218 170 0;--rush-hover:232 186 22;--open:25 110 64;--open-fill:47 143 91;--limited:158 75 0;--limited-fill:232 128 20;--full:120 118 111;--seat:217 215 208;--danger:180 35 24;--danger-tint:253 236 234;font-family:Barlow,system-ui,sans-serif;font-feature-settings:'tnum' 1;color:rgb(var(--ink));} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;padding:10px 16px;font:600 14px/20px Barlow,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;transition:background-color 150ms,color 150ms;} .ds-btn:focus-visible{outline:2px solid rgb(var(--rush));outline-offset:2px;} .ds-btn:disabled{opacity:.5;cursor:not-allowed;} .ds-btn-secondary{background:rgb(var(--surface));color:rgb(var(--ink));border-color:rgb(var(--line-strong));} .ds-btn-secondary:hover{background:rgb(var(--surface-2));} .ds-btn-secondary:active{background:rgb(var(--line));}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Unfilled low-emphasis action such as Remove or Keep.",
+      "html": "<button class=\"ds-btn ds-btn-quiet\">Remove</button>",
+      "css": ":host{--ground:236 235 230;--surface:251 250 247;--surface-2:243 242 238;--line:217 215 208;--line-strong:189 186 178;--ink:20 21 23;--ink-2:74 73 68;--faint:104 102 95;--gold:207 185 145;--gold-ink:122 92 0;--rush:218 170 0;--rush-hover:232 186 22;--open:25 110 64;--open-fill:47 143 91;--limited:158 75 0;--limited-fill:232 128 20;--full:120 118 111;--seat:217 215 208;--danger:180 35 24;--danger-tint:253 236 234;font-family:Barlow,system-ui,sans-serif;font-feature-settings:'tnum' 1;color:rgb(var(--ink));} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;padding:10px 16px;font:600 14px/20px Barlow,system-ui,sans-serif;border:1px solid transparent;cursor:pointer;transition:background-color 150ms,color 150ms;} .ds-btn:focus-visible{outline:2px solid rgb(var(--rush));outline-offset:2px;} .ds-btn:disabled{opacity:.5;cursor:not-allowed;} .ds-btn-quiet{background:transparent;color:rgb(var(--ink-2));} .ds-btn-quiet:hover{background:rgb(var(--surface-2));color:rgb(var(--danger));} .ds-btn-quiet:active{background:rgb(var(--line));}"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Surface field with Rush focus ring; the search variant is 48px tall with a leading icon.",
+      "html": "<label class=\"ds-search\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"m20 20-4.2-4.2\"/></svg><input class=\"ds-input\" type=\"search\" placeholder=\"CS 25200, MA, a CRN, or a title\"></label>",
+      "css": ":host{--ground:236 235 230;--surface:251 250 247;--surface-2:243 242 238;--line:217 215 208;--line-strong:189 186 178;--ink:20 21 23;--ink-2:74 73 68;--faint:104 102 95;--gold:207 185 145;--gold-ink:122 92 0;--rush:218 170 0;--rush-hover:232 186 22;--open:25 110 64;--open-fill:47 143 91;--limited:158 75 0;--limited-fill:232 128 20;--full:120 118 111;--seat:217 215 208;--danger:180 35 24;--danger-tint:253 236 234;font-family:Barlow,system-ui,sans-serif;font-feature-settings:'tnum' 1;color:rgb(var(--ink));} .ds-search{position:relative;display:block;max-width:420px;} .ds-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:rgb(var(--faint));pointer-events:none;} .ds-input{box-sizing:border-box;width:100%;height:48px;padding:10px 16px 10px 44px;border:1px solid rgb(var(--line-strong));border-radius:8px;background:rgb(var(--surface));color:rgb(var(--ink));font:400 17px Barlow,system-ui,sans-serif;caret-color:rgb(var(--rush));} .ds-input::placeholder{color:rgb(var(--faint));} .ds-input:hover{border-color:rgb(var(--ink-2));} .ds-input:focus-visible,.ds-input:focus{outline:none;border-color:rgb(var(--rush));box-shadow:0 0 0 2px rgb(var(--rush) / .3);}"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Round filter toggles; pressed chips invert to ink.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">Has open seats</button><span class=\"ds-sep\"></span><button class=\"ds-chip\" aria-pressed=\"false\">Mon</button><button class=\"ds-chip\" aria-pressed=\"true\">Wed</button></div>",
+      "css": ":host{--ground:236 235 230;--surface:251 250 247;--surface-2:243 242 238;--line:217 215 208;--line-strong:189 186 178;--ink:20 21 23;--ink-2:74 73 68;--faint:104 102 95;--gold:207 185 145;--gold-ink:122 92 0;--rush:218 170 0;--rush-hover:232 186 22;--open:25 110 64;--open-fill:47 143 91;--limited:158 75 0;--limited-fill:232 128 20;--full:120 118 111;--seat:217 215 208;--danger:180 35 24;--danger-tint:253 236 234;font-family:Barlow,system-ui,sans-serif;font-feature-settings:'tnum' 1;color:rgb(var(--ink));} .ds-chips{display:flex;gap:8px;align-items:center;} .ds-sep{width:1px;height:20px;background:rgb(var(--line));margin:0 4px;} .ds-chip{display:inline-flex;align-items:center;gap:6px;border-radius:9999px;border:1px solid rgb(var(--line-strong));padding:4px 12px;font:400 14px/20px Barlow,system-ui,sans-serif;color:rgb(var(--ink-2));background:transparent;cursor:pointer;transition:border-color 150ms,color 150ms;} .ds-chip:hover{border-color:rgb(var(--ink-2));color:rgb(var(--ink));} .ds-chip:focus-visible{outline:2px solid rgb(var(--rush));outline-offset:2px;} .ds-chip:active{border-color:rgb(var(--ink));} .ds-chip[aria-pressed=true]{background:rgb(var(--ink));border-color:rgb(var(--ink));color:rgb(var(--ground));}"
+    },
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Sticky 56px bar on the theme ground with the wordmark and quiet text links.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-mark\">Boiler<span>Snipe</span></span><a href=\"#\" class=\"ds-link ds-active\">Dashboard</a><a href=\"#\" class=\"ds-link\">Search</a></nav>",
+      "css": ":host{--ground:236 235 230;--surface:251 250 247;--surface-2:243 242 238;--line:217 215 208;--line-strong:189 186 178;--ink:20 21 23;--ink-2:74 73 68;--faint:104 102 95;--gold:207 185 145;--gold-ink:122 92 0;--rush:218 170 0;--rush-hover:232 186 22;--open:25 110 64;--open-fill:47 143 91;--limited:158 75 0;--limited-fill:232 128 20;--full:120 118 111;--seat:217 215 208;--danger:180 35 24;--danger-tint:253 236 234;font-family:Barlow,system-ui,sans-serif;font-feature-settings:'tnum' 1;color:rgb(var(--ink));} .ds-nav{display:flex;align-items:center;gap:4px;height:56px;padding:0 24px;background:rgb(var(--ground));border-bottom:1px solid rgb(var(--line));} .ds-mark{font:700 22px/1 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.01em;margin-right:20px;color:rgb(var(--ink));} .ds-mark span{color:rgb(var(--gold-ink));} .ds-link{border-radius:6px;padding:8px 12px;font:500 14px/20px Barlow,sans-serif;color:rgb(var(--faint));text-decoration:none;transition:color 150ms;} .ds-link:hover,.ds-link.ds-active{color:rgb(var(--ink));} .ds-link:focus-visible{outline:2px solid rgb(var(--rush));outline-offset:2px;} .ds-link:active{color:rgb(var(--ink-2));}"
+    },
+    {
+      "name": "Tracking Card",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Ticket-stub card: seat-state label, condensed seat count, seat block, course, day strip and time.",
+      "html": "<article class=\"ds-card\"><header><div class=\"ds-state\">3 left</div><div class=\"ds-count\">3<small> / 120 seats</small></div></header><div class=\"ds-block\"><span class=\"ds-seat\" style=\"background:rgb(var(--limited-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span></div><div class=\"ds-body\"><h3>CS 25200</h3><p>Systems Programming</p><div class=\"ds-meet\"><span class=\"ds-days\"><b>M</b><i>T</i><b>W</b><i>R</i><b>F</b></span><span class=\"ds-time\">10:30 - 11:20 am</span></div></div></article>",
+      "css": ":host{--ground:236 235 230;--surface:251 250 247;--surface-2:243 242 238;--line:217 215 208;--line-strong:189 186 178;--ink:20 21 23;--ink-2:74 73 68;--faint:104 102 95;--gold:207 185 145;--gold-ink:122 92 0;--rush:218 170 0;--rush-hover:232 186 22;--open:25 110 64;--open-fill:47 143 91;--limited:158 75 0;--limited-fill:232 128 20;--full:120 118 111;--seat:217 215 208;--danger:180 35 24;--danger-tint:253 236 234;font-family:Barlow,system-ui,sans-serif;font-feature-settings:'tnum' 1;color:rgb(var(--ink));} .ds-card{max-width:340px;border:1px solid rgb(var(--line));border-radius:12px;background:rgb(var(--surface));overflow:hidden;} .ds-card header{padding:16px 20px 12px;} .ds-state{font:600 12px/16px 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgb(var(--limited));} .ds-count{font:700 48px/1 'Barlow Condensed',sans-serif;} .ds-count small{font:500 18px 'Barlow Condensed',sans-serif;color:rgb(var(--faint));} .ds-block{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;padding:0 20px 16px;} .ds-seat{aspect-ratio:1;border-radius:2px;} .ds-body{border-top:1px solid rgb(var(--line));padding:16px 20px;} .ds-body h3{margin:0;font:600 24px/1.25 'Barlow Condensed',sans-serif;} .ds-body p{margin:0;color:rgb(var(--ink-2));} .ds-meet{display:flex;gap:16px;align-items:center;margin-top:12px;padding:10px 0;border-top:1px solid rgb(var(--line));border-bottom:1px solid rgb(var(--line));} .ds-days{display:inline-flex;gap:3px;} .ds-days b,.ds-days i{display:grid;place-items:center;width:20px;height:20px;border-radius:4px;font:600 11px 'Barlow Condensed',sans-serif;font-style:normal;} .ds-days b{background:rgb(var(--ink));color:rgb(var(--ground));} .ds-days i{background:rgb(var(--surface-2));color:rgb(var(--faint));} .ds-time{font:600 18px 'Barlow Condensed',sans-serif;}"
+    },
+    {
+      "name": "Seat Block",
+      "kind": "custom",
+      "refersTo": "seat-open",
+      "description": "A section seats drawn as seats; lit cells are open, unlit cells are taken.",
+      "html": "<div class=\"ds-seats\" role=\"img\" aria-label=\"14 of 40 seats open\"><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--open-fill))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span><span class=\"ds-seat\" style=\"background:rgb(var(--seat))\"></span></div>",
+      "css": ":host{--ground:236 235 230;--surface:251 250 247;--surface-2:243 242 238;--line:217 215 208;--line-strong:189 186 178;--ink:20 21 23;--ink-2:74 73 68;--faint:104 102 95;--gold:207 185 145;--gold-ink:122 92 0;--rush:218 170 0;--rush-hover:232 186 22;--open:25 110 64;--open-fill:47 143 91;--limited:158 75 0;--limited-fill:232 128 20;--full:120 118 111;--seat:217 215 208;--danger:180 35 24;--danger-tint:253 236 234;font-family:Barlow,system-ui,sans-serif;font-feature-settings:'tnum' 1;color:rgb(var(--ink));} .ds-seats{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;max-width:300px;} .ds-seat{aspect-ratio:1;border-radius:2px;}"
+    },
+    {
+      "name": "Course Row",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "A search result row: condensed course code, title, open summary, and section-mix bar.",
+      "html": "<button class=\"ds-row\"><span class=\"ds-code\">CS 18000</span><span class=\"ds-title\"><b>Problem Solving And Object-Oriented Programming</b><small>Lecture &middot; Lab &middot; 24 sections</small></span><span class=\"ds-sum\"><b>9 open</b> &middot; 12 full</span><span class=\"ds-mix\"><i style=\"background:rgb(var(--open-fill))\"></i><i style=\"background:rgb(var(--open-fill))\"></i><i style=\"background:rgb(var(--open-fill))\"></i><i style=\"background:rgb(var(--open-fill))\"></i><i style=\"background:rgb(var(--open-fill))\"></i><i style=\"background:rgb(var(--open-fill))\"></i><i style=\"background:rgb(var(--limited-fill))\"></i><i style=\"background:rgb(var(--limited-fill))\"></i><i style=\"background:rgb(var(--limited-fill))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i><i style=\"background:rgb(var(--seat))\"></i></span></button>",
+      "css": ":host{--ground:236 235 230;--surface:251 250 247;--surface-2:243 242 238;--line:217 215 208;--line-strong:189 186 178;--ink:20 21 23;--ink-2:74 73 68;--faint:104 102 95;--gold:207 185 145;--gold-ink:122 92 0;--rush:218 170 0;--rush-hover:232 186 22;--open:25 110 64;--open-fill:47 143 91;--limited:158 75 0;--limited-fill:232 128 20;--full:120 118 111;--seat:217 215 208;--danger:180 35 24;--danger-tint:253 236 234;font-family:Barlow,system-ui,sans-serif;font-feature-settings:'tnum' 1;color:rgb(var(--ink));} .ds-row{display:grid;grid-template-columns:6.5rem minmax(0,1fr) 9rem 11rem;gap:20px;align-items:center;width:100%;padding:14px 20px;border:1px solid rgb(var(--line));border-radius:12px;background:rgb(var(--surface));text-align:left;color:rgb(var(--ink));font-family:Barlow,sans-serif;cursor:pointer;transition:background-color 150ms;} .ds-row:hover{background:rgb(var(--surface-2) / .5);} .ds-row:active{background:rgb(var(--surface-2) / .6);} .ds-row:focus-visible{outline:2px solid rgb(var(--rush));outline-offset:2px;} .ds-code{font:700 20px/1 'Barlow Condensed',sans-serif;} .ds-title b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .ds-title small{font-size:14px;color:rgb(var(--faint));} .ds-sum{font-size:14px;color:rgb(var(--ink-2));} .ds-sum b{font-weight:600;color:rgb(var(--open));} .ds-mix{display:flex;gap:2px;height:10px;} .ds-mix i{flex:1;border-radius:1px;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Game-Day Seating Chart",
+    "overview": "BoilerSnipe reads like the seating chart at a Purdue home game.\nSeats are drawn as seats: lit cells are open, dark cells are taken, and a course row carries a strip of section cells the way a stadium map carries sections.\nNumbers that matter (seats left, meeting times, course codes, GPAs) are set large in Barlow Condensed, like the figures on a ticket stub, and everything around them stays quiet.\n\nThe site plays two games from one set of tokens.\nDay game is concrete and ink: a warm grey ground (#ecebe6) with off-white surfaces.\nNight game is the near-black (#0f1012) of a lit stadium, chosen for the student checking registration on a phone at midnight.\nTheme follows the system by default, with a remembered three-way toggle (system, light, dark), applied before first paint so neither game flashes into the other.\nThe top bar follows the theme like every other surface.\n\nStructure comes from 1px hairlines and tonal steps, not from boxes or shadows.\nSearch results refuse the SaaS card grid with status pills: they are one panel of course rows divided by hairlines, each row opening in place into a week grid, a grade chart, and a dense section table.",
+    "keyCharacteristics": [
+      "Seat state is drawn, never only described: seat blocks, mix bars, and colored week-grid blocks.",
+      "Condensed numerals for every figure a student scans; regular Barlow for every sentence.",
+      "Ticket field labels (SEATS / CRN / DAYS / TIME) in small uppercase condensed type over their values.",
+      "Hairline rules and tonal surfaces carry the structure; the interface is flat.",
+      "One action color, one brand color, three seat-state colors, nothing decorative."
+    ],
+    "rules": [
+      {
+        "name": "The One Action Rule",
+        "body": "Rush gold fills only the primary action and marks focus or the item under the pointer; it never carries seat state, brand, or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Seat Colors Mean Seats Rule",
+        "body": "Green, orange, and grey appear only where they report a section's seats (more than five, one to five, none); unchecked sections draw dashed outlines instead of any state color.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Scale Rule",
+        "body": "Every grade chart uses one fixed 0 to 60% scale, so two charts compare by eye across courses and instructors; a bar past 60% draws full height with a notch at its top.",
+        "section": "colors"
+      },
+      {
+        "name": "The Figures Are Condensed Rule",
+        "body": "Any number a student scans (seats, CRN in labels, times, GPA, course codes) is set in Barlow Condensed; any sentence is set in Barlow.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Separate with a 1px hairline or a tonal step; a shadow is allowed only to lift something the student is actively pointing at or that stands for a physical object.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do draw seat state with Seat Blocks, mix bars, or colored week-grid blocks, and give each drawing an `aria-label` sentence such as \"3 of 120 seats open\".",
+      "Do use Rush gold (#daaa00) for the one primary action in a view, and for focus, selection, and active highlights.",
+      "Do keep limited seats on their own orange (#e88014 fill) so they never read as the action color.",
+      "Do set every scanned figure in Barlow Condensed and every sentence in Barlow, with tabular figures on.",
+      "Do label values with ticket field labels (0.75rem condensed 600, 0.08em, uppercase, Ink Faint).",
+      "Do divide with 1px hairlines (#d9d7d0 day / #2a2d31 night) and tonal steps.",
+      "Do put every grade chart on the shared 0 to 60% scale.",
+      "Do define new colors as RGB-channel custom properties in both `:root` and `[data-theme='dark']`.",
+      "Do show \"Not checked\" or \"Checking\" instead of a number when a count is not live."
+    ],
+    "donts": [
+      "Don't render search results as a grid of cards with status pills; they are course rows in one panel.",
+      "Don't use Rush gold, old gold, or any accent for seat state, and don't use green, orange, or grey for anything except seats.",
+      "Don't give a chart its own scale.",
+      "Don't add shadows for general elevation; separate with hairlines and tonal steps.",
+      "Don't nest a bordered panel inside another; an inner region takes a tonal fill (Surface Raised at 60%) or a hairline, and the only bordered box allowed inside a card is a danger-tint notice.",
+      "Don't use icon packages or glyph icons; add paths to `Icon.jsx` on its 24px grid with a 1.75 stroke."
+    ]
+  }
+}

@@ -1,178 +1,138 @@
-import React, { forwardRef } from 'react';
+import { forwardRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import SeatBlock from './SeatBlock';
+import DayStrip from './DayStrip';
+import Icon from './Icon';
+import { seatState, SEAT_TEXT } from '../lib/seats';
+import { formatTimeRange } from '../lib/schedule';
+import { displayListingName } from '../lib/grades';
 
-const formatDelistedDate = (value) => {
+const formatDate = (value) => {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-const TrackCard = forwardRef(({ track, onDelete, onUpdate }, ref) => {
+const Toggle = ({ label, checked, onChange }) => (
+  <label className="flex cursor-pointer items-center justify-between gap-3 py-1.5 text-sm text-ink-2 hover:text-ink">
+    {label}
+    <span className="relative inline-flex">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+      <span className="h-5 w-9 rounded-full bg-line-strong transition-colors duration-150 peer-checked:bg-rush peer-focus-visible:ring-2 peer-focus-visible:ring-rush peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface" />
+      <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.3)] transition-transform duration-150 ease-out peer-checked:translate-x-4" />
+    </span>
+  </label>
+);
+
+const TrackCard = forwardRef(({ track, highlighted, onDelete, onUpdate }, ref) => {
   const { course } = track;
-
-  // Purdue has removed this section from the schedule, so the sniper has
-  // stopped checking it. Its seat numbers are frozen at whatever they were the
-  // last time the section existed, and showing them as though they were live is
-  // the thing this state exists to prevent.
-  const isCancelled = course.is_listed === false;
-  const isUpdating = !isCancelled && course.seats_capacity === 0 && course.seats_remaining === 0;
-  const delistedOn = formatDelistedDate(course.delisted_at);
-
-  const getStatusStyles = () => {
-    if (isCancelled) return { bg: 'bg-red-600', text: 'text-white', label: 'Section cancelled' };
-    if (isUpdating) return { bg: 'bg-slate-300', text: 'text-slate-600', label: 'Updating...' };
-    if (course.seats_remaining > 5) return { bg: 'bg-emerald-500', text: 'text-white', label: 'Available' };
-    if (course.seats_remaining > 0) return { bg: 'bg-amber-500', text: 'text-white', label: 'Limited' };
-    return { bg: 'bg-slate-400', text: 'text-white', label: 'Full' };
-  };
-
-  const status = getStatusStyles();
+  const state = seatState(course);
+  const isCancelled = state.kind === 'cancelled';
+  const live = ['open', 'limited', 'full'].includes(state.kind);
+  const delistedOn = formatDate(course.delisted_at);
+  const [confirming, setConfirming] = useState(false);
 
   return (
-    <div
+    <article
       ref={ref}
-      className={`bg-white rounded-xl overflow-hidden transition-all scroll-mt-24 duration-500 ${
-        isCancelled
-          ? 'border-2 border-red-300 hover:border-red-400 hover:shadow-md'
-          : 'border border-slate-200 hover:border-slate-300 hover:shadow-md'
-      }`}
+      className={`scroll-mt-24 overflow-hidden rounded-xl border bg-surface transition-shadow duration-300 ${
+        isCancelled ? 'border-danger/50' : 'border-line'
+      } ${highlighted ? 'ring-2 ring-rush ring-offset-2 ring-offset-ground' : ''}`}
     >
-      {/* Header with status */}
-      <div className={`${status.bg} px-4 py-2 flex justify-between items-center gap-2`}>
-        <span className={`text-sm font-semibold ${status.text} flex items-center gap-1.5`}>
-          {isCancelled && (
-            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-            </svg>
-          )}
-          {status.label}
-        </span>
-        {/* No seat count for a cancelled section. There is nothing live to show. */}
-        {!isUpdating && !isCancelled && (
-          <span className={`text-sm font-bold ${status.text}`}>
-            {Math.max(0, course.seats_remaining)}/{course.seats_capacity} seats
-          </span>
-        )}
-      </div>
-
-      {/* Content */}
-      <div className="p-4">
-        <div className="flex items-start justify-between mb-3">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <h3 className="text-lg font-semibold text-slate-800">{course.course_code}</h3>
-              {course.schedule_type && (
-                <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600">
-                  {course.schedule_type}
-                </span>
-              )}
-            </div>
-            <p className="text-slate-600 text-sm">{course.title}</p>
+      <header className="flex items-end justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
+        <div>
+          <div className={`flex items-center gap-1.5 font-cond text-label font-semibold uppercase ${SEAT_TEXT[state.kind]}`}>
+            {isCancelled && <Icon name="ban" className="h-3.5 w-3.5" />}
+            {isCancelled ? 'Section cancelled' : state.kind === 'updating' ? 'Checking seats' : state.label}
           </div>
+          {live ? (
+            <div className="font-cond text-5xl font-bold leading-none">
+              {state.remaining}
+              <span className="text-lg font-medium text-faint"> / {course.seats_capacity} seats</span>
+            </div>
+          ) : (
+            <div className="mt-1 text-sm text-faint">
+              {isCancelled ? 'No longer offered' : 'First seat count arrives within a minute'}
+            </div>
+          )}
+        </div>
+        <span className="font-cond text-label font-semibold uppercase text-faint">CRN {course.crn}</span>
+      </header>
+
+      {live && (
+        <div className="px-4 pb-4 sm:px-5">
+          <SeatBlock state={state} capacity={course.seats_capacity} />
+        </div>
+      )}
+
+      <div className="border-t border-line px-4 py-4 sm:px-5">
+        <h3 className="font-cond text-2xl font-semibold leading-tight">{course.course_code}</h3>
+        <p className="text-ink-2">{course.title}</p>
+        <p className="text-sm text-faint">
+          {course.schedule_type || 'Section'}
+          {course.section ? ` ${course.section}` : ''} · {displayListingName(course.instructor)}
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line py-2.5">
+          <DayStrip days={course.days} size="sm" />
+          <span className="font-cond text-lg font-semibold">{formatTimeRange(course.time)}</span>
         </div>
 
         {isCancelled && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
-            <p className="text-sm font-semibold text-red-800 mb-1">
-              No longer offered
-            </p>
-            <p className="text-sm text-red-700">
-              Purdue removed this section from the schedule
-              {delistedOn ? ` on ${delistedOn}` : ''}. We have stopped checking it,
-              so <strong>you will not get any alerts for this CRN</strong>.
+          <div className="mt-3 rounded-lg border border-danger/40 bg-danger-tint p-3 text-sm text-danger">
+            <p>
+              Purdue removed this section from the schedule{delistedOn ? ` on ${delistedOn}` : ''}. We have stopped
+              checking it, so <strong className="font-semibold">you will not get any alerts for this CRN</strong>.
             </p>
             {course.seats_capacity > 0 && (
-              <p className="text-xs text-red-600/90 mt-2">
-                Last known before it was removed
-                {delistedOn ? ` on ${delistedOn}` : ''}:{' '}
-                {Math.max(0, course.seats_remaining)}/{course.seats_capacity} seats.
+              <p className="mt-2 text-xs opacity-80">
+                Last known before it was removed: {Math.max(0, course.seats_remaining)}/{course.seats_capacity} seats.
                 These numbers are not live.
               </p>
             )}
           </div>
         )}
 
-        <div className="space-y-1.5 text-sm mb-4">
-          <div className="flex">
-            <span className="text-slate-400 w-20">CRN</span>
-            <span className="text-slate-700 font-mono">{course.crn}</span>
-          </div>
-          <div className="flex">
-            <span className="text-slate-400 w-20">Time</span>
-            <span className="text-slate-700">{course.time || 'TBA'} {course.days && `(${course.days})`}</span>
-          </div>
-          <div className="flex">
-            <span className="text-slate-400 w-20">Instructor</span>
-            <span className="text-slate-700">{course.instructor || 'TBA'}</span>
-          </div>
-        </div>
-
-        {/* Notification toggles. A cancelled section has nothing to notify on,
-            so offering working switches would be a lie. */}
         {!isCancelled && (
-          <div className="border-t border-slate-100 pt-3 space-y-2">
-            <label className="flex items-center justify-between cursor-pointer group">
-              <span className="text-sm text-slate-600 group-hover:text-slate-800">Notify on open</span>
-              <div className="relative">
-                <input
-                  type="checkbox"
-                  checked={track.notify_on_open}
-                  onChange={(e) => onUpdate(track.id, { notify_on_open: e.target.checked })}
-                  className="sr-only peer"
-                />
-                <div className="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:bg-amber-500 transition-colors"></div>
-                <div className="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-4 transition-transform"></div>
-              </div>
-            </label>
-
-            <label className="flex items-center justify-between cursor-pointer group">
-              <span className="text-sm text-slate-600 group-hover:text-slate-800">Notify on close</span>
-              <div className="relative">
-                <input
-                  type="checkbox"
-                  checked={track.notify_on_close}
-                  onChange={(e) => onUpdate(track.id, { notify_on_close: e.target.checked })}
-                  className="sr-only peer"
-                />
-                <div className="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:bg-amber-500 transition-colors"></div>
-                <div className="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-4 transition-transform"></div>
-              </div>
-            </label>
+          <div className="mt-2">
+            <Toggle label="Email me when a seat opens" checked={track.notify_on_open} onChange={(v) => onUpdate(track.id, { notify_on_open: v })} />
+            <Toggle label="Email me when it fills" checked={track.notify_on_close} onChange={(v) => onUpdate(track.id, { notify_on_close: v })} />
           </div>
         )}
 
-        {isCancelled ? (
-          // Finding a replacement is the constructive next step, so it leads.
-          // Removing is still one click away, styled like every other Remove.
-          <div className="flex gap-2 mt-4">
-            <Link
-              to="/search"
-              className="flex-1 py-2 text-sm text-center font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
-            >
-              Find another section
-            </Link>
-            <button
-              onClick={() => onDelete(track.id)}
-              className="flex-1 py-2 text-sm font-medium text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-            >
-              Remove
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => onDelete(track.id)}
-            className="w-full mt-4 py-2 text-sm text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-          >
-            Remove
-          </button>
-        )}
+        <div className="mt-3 flex gap-2">
+          {confirming ? (
+            <>
+              <span className="flex-1 self-center text-sm text-ink-2">Stop tracking?</span>
+              <button type="button" onClick={() => setConfirming(false)} className="btn-quiet px-3 py-2">Keep</button>
+              <button
+                type="button"
+                onClick={() => onDelete(track.id)}
+                className="btn px-3 py-2 bg-danger text-surface hover:bg-danger/90"
+              >
+                Remove
+              </button>
+            </>
+          ) : (
+            <>
+              {isCancelled && (
+                <Link to={`/search?q=${encodeURIComponent(course.course_code)}`} className="btn-primary flex-1 py-2">
+                  Find another section
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                className={`btn-quiet py-2 hover:text-danger ${isCancelled ? 'flex-1' : 'w-full'}`}
+              >
+                Remove
+              </button>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </article>
   );
 });
 

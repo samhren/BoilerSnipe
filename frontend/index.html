@@ -20,7 +20,24 @@
   <meta name="keywords"
     content="Purdue course tracker, Purdue seat availability, Purdue class notifications, Purdue University course registration, Purdue seat sniper, Purdue class tracker, Purdue waitlist, Purdue course sniper, Boilermaker course tracker, West Lafayette class finder, Purdue open seats, myPurdue course, Purdue scheduling" />
   <meta name="author" content="BoilerSnipe" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#ecebe6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+
+  <!-- Apply the saved or system theme before first paint so there is no flash. -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('theme');
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <link rel="preload" href="/fonts/barlow-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/barlow-condensed-700-latin.woff2" as="font" type="font/woff2" crossorigin />
   <meta name="application-name" content="BoilerSnipe" />
 
   <!-- Open Graph / Facebook -->

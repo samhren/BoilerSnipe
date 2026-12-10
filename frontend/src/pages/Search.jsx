@@ -1,17 +1,19 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { coursesAPI, tracksAPI } from '../services/api';
+import { coursesAPI, termAPI, tracksAPI } from '../services/api';
 import rybbit from '../services/rybbit';
-import CourseCard from '../components/CourseCard';
+import CourseGroup from '../components/CourseGroup';
+import Icon from '../components/Icon';
+import { ALL_DAYS } from '../lib/schedule';
+import { hasOpenSeats, seatState } from '../lib/seats';
 
-const DAYS_MAP = [
-  { label: 'Mon', value: 'M' },
-  { label: 'Tue', value: 'T' },
-  { label: 'Wed', value: 'W' },
-  { label: 'Thu', value: 'R' },
-  { label: 'Fri', value: 'F' },
-  { label: 'Sat', value: 'S' },
-  { label: 'Sun', value: 'U' },
+// The search API returns at most this many sections.
+const RESULT_CAP = 50;
+
+const EXAMPLES = [
+  { q: 'CS 18000', note: 'one course' },
+  { q: 'MA', note: 'a whole subject' },
+  { q: 'data science', note: 'words in a title' },
 ];
 
 const getQueryType = (query) => {
@@ -22,60 +24,57 @@ const getQueryType = (query) => {
   return 'text';
 };
 
+const groupByCourse = (sections) => {
+  const groups = new Map();
+  sections.forEach((s) => {
+    const key = `${s.term_code}:${s.course_code}`;
+    if (!groups.has(key)) groups.set(key, { key, code: s.course_code, title: s.title, sections: [] });
+    groups.get(key).sections.push(s);
+  });
+  return [...groups.values()];
+};
+
+const splitParam = (value) => new Set(value ? value.split(',') : []);
+
 const Search = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-
-  // Initialize state from URL params
   const initialQuery = searchParams.get('q') || '';
-  const initialDays = searchParams.get('days') ? new Set(searchParams.get('days').split(',')) : new Set();
-  const initialTypes = searchParams.get('types') ? new Set(searchParams.get('types').split(',')) : new Set();
 
   const [query, setQuery] = useState(initialQuery);
   const [courses, setCourses] = useState([]);
-  const [trackedCRNs, setTrackedCRNs] = useState(new Set());
+  const [lastQuery, setLastQuery] = useState('');
+  const [trackedKeys, setTrackedKeys] = useState(new Set());
+  const [trackingKey, setTrackingKey] = useState(null);
+  const [trackErrors, setTrackErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [tracking, setTracking] = useState(null);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
+  const [expanded, setExpanded] = useState(new Set());
+  const [termName, setTermName] = useState('');
 
-  // Filter States
-  const [showFilters, setShowFilters] = useState(initialDays.size > 0 || initialTypes.size > 0);
-  const [selectedDays, setSelectedDays] = useState(initialDays);
-  const [selectedTypes, setSelectedTypes] = useState(initialTypes);
+  const [selectedDays, setSelectedDays] = useState(() => splitParam(searchParams.get('days')));
+  const [selectedTypes, setSelectedTypes] = useState(() => splitParam(searchParams.get('types')));
+  const [openOnly, setOpenOnly] = useState(searchParams.get('open') === '1');
 
   useEffect(() => {
-    loadTrackedCourses();
+    tracksAPI
+      .getAll()
+      .then((res) => setTrackedKeys(new Set(res.data.map((t) => `${t.course.term_code}:${t.course.crn}`))))
+      .catch((err) => console.error('Failed to load tracked courses:', err));
+    termAPI
+      .getCurrent()
+      .then((res) => setTermName(res.data?.name || ''))
+      .catch(() => {});
   }, []);
 
-  // Update URL params when state changes
   useEffect(() => {
     const params = new URLSearchParams();
-
     if (query.trim()) params.set('q', query.trim());
-
-    if (selectedDays.size > 0) {
-      params.set('days', Array.from(selectedDays).join(','));
-    }
-
-    if (selectedTypes.size > 0) {
-      params.set('types', Array.from(selectedTypes).join(','));
-    }
-
-    // Only update if the string representation is different to avoid unnecessary updates
-    if (params.toString() !== searchParams.toString()) {
-      setSearchParams(params, { replace: true });
-    }
-  }, [query, selectedDays, selectedTypes, setSearchParams, searchParams]);
-
-  const loadTrackedCourses = async () => {
-    try {
-      const response = await tracksAPI.getAll();
-      const crns = new Set(response.data.map(t => `${t.course.term_code}:${t.course.crn}`));
-      setTrackedCRNs(crns);
-    } catch (err) {
-      console.error('Failed to load tracked courses:', err);
-    }
-  };
+    if (selectedDays.size) params.set('days', [...selectedDays].join(','));
+    if (selectedTypes.size) params.set('types', [...selectedTypes].join(','));
+    if (openOnly) params.set('open', '1');
+    if (params.toString() !== searchParams.toString()) setSearchParams(params, { replace: true });
+  }, [query, selectedDays, selectedTypes, openOnly, setSearchParams, searchParams]);
 
   const performSearch = async (q) => {
     if (!q.trim()) return;
@@ -85,11 +84,10 @@ const Search = () => {
       setSearched(true);
       const response = await coursesAPI.search(q);
       setCourses(response.data);
-
-      if (response.data.length === 0) {
-        setError('No courses found');
-      }
-
+      setLastQuery(q.trim());
+      const groups = groupByCourse(response.data);
+      // One course: open it. Several: let the student choose.
+      setExpanded(new Set(groups.length === 1 ? [groups[0].key] : []));
       rybbit.event('course_search', {
         query_type: getQueryType(q),
         result_count: response.data.length,
@@ -97,294 +95,247 @@ const Search = () => {
         type_filter_count: selectedTypes.size,
       });
     } catch (err) {
-      setError('Failed to search courses');
+      setError('Search failed. Check your connection and try again.');
       console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    await performSearch(query);
-  };
-
-  // If arriving with ?q= preset, run the search automatically once
   useEffect(() => {
-    if (initialQuery && !searched && courses.length === 0 && !loading) {
-      performSearch(initialQuery);
-    }
+    if (initialQuery) performSearch(initialQuery);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const handleSearch = (e) => {
+    e.preventDefault();
+    performSearch(query);
+  };
+
+  const runExample = (q) => {
+    setQuery(q);
+    performSearch(q);
+  };
+
   const handleTrack = async (course) => {
+    const key = `${course.term_code}:${course.crn}`;
+    setTrackingKey(key);
+    setTrackErrors((prev) => ({ ...prev, [key]: undefined }));
     try {
-      const trackKey = `${course.term_code}:${course.crn}`;
-      setTracking(trackKey);
       await tracksAPI.create({
         crn: course.crn,
         term_code: course.term_code,
         notify_on_open: true,
-        notify_on_close: false
+        notify_on_close: false,
       });
-      setTrackedCRNs(new Set([...trackedCRNs, trackKey]));
+      setTrackedKeys((prev) => new Set([...prev, key]));
       rybbit.event('course_tracking_started', {
         course_code: course.course_code,
         term_code: course.term_code,
         schedule_type: course.schedule_type || 'unknown',
       });
     } catch (err) {
-      alert(err.response?.data?.detail || 'Failed to track course');
+      setTrackErrors((prev) => ({ ...prev, [key]: err.response?.data?.detail || 'Could not track this section. Try again.' }));
       console.error(err);
     } finally {
-      setTracking(null);
+      setTrackingKey(null);
     }
   };
 
-  // --- Filtering Logic ---
+  const availableTypes = useMemo(
+    () => [...new Set(courses.map((c) => c.schedule_type).filter(Boolean))].sort(),
+    [courses],
+  );
 
-  // derived available types from the current search results
-  const availableTypes = useMemo(() => {
-    const types = new Set(courses.map(c => c.schedule_type).filter(Boolean));
-    return Array.from(types).sort();
-  }, [courses]);
+  const filteredCourses = useMemo(
+    () =>
+      courses.filter((c) => {
+        if (selectedDays.size && !(c.days && [...c.days].some((d) => selectedDays.has(d)))) return false;
+        if (selectedTypes.size && !selectedTypes.has(c.schedule_type)) return false;
+        if (openOnly && !hasOpenSeats(seatState(c))) return false;
+        return true;
+      }),
+    [courses, selectedDays, selectedTypes, openOnly],
+  );
 
-  const filteredCourses = useMemo(() => {
-    let result = [...courses];
+  const groups = useMemo(() => groupByCourse(filteredCourses), [filteredCourses]);
+  const truncated = courses.length >= RESULT_CAP;
+  const lastCode = courses.length ? courses[courses.length - 1].course_code : null;
+  const filterCount = selectedDays.size + selectedTypes.size + (openOnly ? 1 : 0);
 
-    // 1. Filter by Days (Union: Show if course has ANY of the selected days)
-    if (selectedDays.size > 0) {
-      result = result.filter(course => {
-        if (!course.days) return false;
-        // Check if any char in course.days is in selectedDays
-        for (let char of course.days) {
-          if (selectedDays.has(char)) return true;
-        }
-        return false;
-      });
-    }
-
-    // 2. Filter by Type (Union)
-    if (selectedTypes.size > 0) {
-      result = result.filter(course =>
-        course.schedule_type && selectedTypes.has(course.schedule_type)
-      );
-    }
-
-    return result;
-  }, [courses, selectedDays, selectedTypes]);
-
-  const toggleDay = (day) => {
-    const next = new Set(selectedDays);
-    if (next.has(day)) next.delete(day);
-    else next.add(day);
-    setSelectedDays(next);
+  const toggleIn = (set, setter, value) => {
+    const next = new Set(set);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    setter(next);
   };
 
-  const toggleType = (type) => {
-    const next = new Set(selectedTypes);
-    if (next.has(type)) next.delete(type);
-    else next.add(type);
-    setSelectedTypes(next);
+  const clearFilters = () => {
+    setSelectedDays(new Set());
+    setSelectedTypes(new Set());
+    setOpenOnly(false);
   };
+
+  const toggleGroup = (key) => toggleIn(expanded, setExpanded, key);
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
-        {/* Header */}
-        <div className="mb-6 sm:mb-8">
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Search Courses</h1>
-          <p className="text-slate-500 text-sm sm:text-base mt-1">Find courses by subject, code, or CRN</p>
-        </div>
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+      <div className="mb-5 flex items-baseline justify-between gap-4">
+        <h1 className="font-cond text-3xl font-semibold sm:text-4xl">Search courses</h1>
+        {termName && <span className="text-sm text-faint">{termName} sections</span>}
+      </div>
 
-        {/* Search */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 mb-6">
-          <form onSubmit={handleSearch}>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1 relative">
-                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search courses..."
-                  className="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-800 focus:border-transparent text-base"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading || !query.trim()}
-                className="bg-slate-800 text-white px-6 py-3 rounded-lg font-medium hover:bg-slate-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? 'Searching...' : 'Search'}
-              </button>
-            </div>
-          </form>
-        </div>
+      <form onSubmit={handleSearch} className="mb-4 flex gap-2 sm:gap-3" role="search">
+        <label className="relative flex-1">
+          <span className="sr-only">Subject, course, CRN, or title</span>
+          <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-faint" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="CS 25200, MA, a CRN, or a title"
+            className="input-field h-12 pl-11 text-[17px]"
+            autoFocus={!initialQuery}
+          />
+        </label>
+        <button type="submit" disabled={loading || !query.trim()} className="btn-primary h-12 px-6 text-base">
+          {loading ? 'Searching' : 'Search'}
+        </button>
+      </form>
 
-        {/* Filters & Results Info */}
-        {!loading && searched && (
-          <div className="mb-6">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
-              <div className="flex items-center gap-3">
-                <h2 className="text-lg font-semibold text-slate-800">
-                  {filteredCourses.length} {filteredCourses.length === 1 ? 'result' : 'results'}
-                  {courses.length !== filteredCourses.length && (
-                    <span className="text-slate-500 font-normal text-sm ml-2">
-                      (filtered from {courses.length})
-                    </span>
-                  )}
-                </h2>
-                <button
-                  onClick={() => setShowFilters(!showFilters)}
-                  className="text-sm text-slate-600 hover:text-slate-800 flex items-center gap-1 font-medium bg-white px-3 py-1.5 rounded-lg border border-slate-200 hover:border-slate-300 transition-all"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                  </svg>
-                  {showFilters ? 'Hide Filters' : 'Show Filters'}
-                  {(selectedDays.size > 0 || selectedTypes.size > 0) && (
-                    <span className="bg-slate-800 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                      {selectedDays.size + selectedTypes.size}
-                    </span>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Expandable Filter Panel */}
-            {showFilters && (
-              <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 mb-6 animate-in slide-in-from-top-2 duration-200">
-                <div className="grid sm:grid-cols-2 gap-6">
-                  {/* Day Filter */}
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-700 mb-3">Day of Week</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {DAYS_MAP.map(day => {
-                        const isSelected = selectedDays.has(day.value);
-                        return (
-                          <button
-                            key={day.value}
-                            onClick={() => toggleDay(day.value)}
-                            className={`px-3 py-1.5 text-sm rounded-lg border transition-all ${isSelected
-                              ? 'bg-slate-800 text-white border-slate-800'
-                              : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                              }`}
-                          >
-                            {day.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Type Filter */}
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-700 mb-3">Class Type</h3>
-                    {availableTypes.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {availableTypes.map(type => {
-                          const isSelected = selectedTypes.has(type);
-                          return (
-                            <button
-                              key={type}
-                              onClick={() => toggleType(type)}
-                              className={`px-3 py-1.5 text-sm rounded-lg border transition-all ${isSelected
-                                ? 'bg-slate-800 text-white border-slate-800'
-                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                                }`}
-                            >
-                              {type}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="text-sm text-slate-400">No types available for current results.</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Clear Filters */}
-                {(selectedDays.size > 0 || selectedTypes.size > 0) && (
-                  <div className="mt-4 pt-4 border-t border-slate-100 flex justify-end">
-                    <button
-                      onClick={() => {
-                        setSelectedDays(new Set());
-                        setSelectedTypes(new Set());
-                      }}
-                      className="text-sm text-red-600 hover:text-red-700 font-medium"
-                    >
-                      Clear All Filters
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Error */}
-        {error && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg mb-6 text-sm">
-            {error}. Try searching by subject code (CS, MA), course number (CS 18000), or CRN.
-          </div>
-        )}
-
-        {/* Loading */}
-        {loading && (
-          <div className="flex items-center justify-center py-16">
-            <div className="w-6 h-6 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin"></div>
-          </div>
-        )}
-
-        {/* Results */}
-        {!loading && filteredCourses.length > 0 && (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredCourses.map(course => (
-              <CourseCard
-                key={`${course.term_code}:${course.crn}`}
-                course={course}
-                onTrack={handleTrack}
-                isTracking={tracking === `${course.term_code}:${course.crn}`}
-                isTracked={trackedCRNs.has(`${course.term_code}:${course.crn}`)}
-              />
-            ))}
-          </div>
-        )}
-
-        {!loading && searched && filteredCourses.length === 0 && courses.length > 0 && (
-          <div className="text-center py-12">
-            <p className="text-slate-500">No courses match your active filters.</p>
+      {searched && !loading && courses.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <button type="button" className="chip" aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)}>
+            Has open seats
+          </button>
+          <span className="mx-1 hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
+          {ALL_DAYS.slice(0, 5).map((d) => (
             <button
-              onClick={() => {
-                setSelectedDays(new Set());
-                setSelectedTypes(new Set());
-              }}
-              className="text-slate-800 font-medium mt-2 hover:underline"
+              key={d.letter}
+              type="button"
+              className="chip"
+              aria-pressed={selectedDays.has(d.letter)}
+              onClick={() => toggleIn(selectedDays, setSelectedDays, d.letter)}
             >
+              {d.short}
+            </button>
+          ))}
+          {availableTypes.length > 1 && <span className="mx-1 hidden h-5 w-px bg-line sm:block" aria-hidden="true" />}
+          {availableTypes.length > 1 &&
+            availableTypes.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className="chip"
+                aria-pressed={selectedTypes.has(t)}
+                onClick={() => toggleIn(selectedTypes, setSelectedTypes, t)}
+              >
+                {t}
+              </button>
+            ))}
+          {filterCount > 0 && (
+            <button type="button" onClick={clearFilters} className="ml-1 text-sm font-medium text-ink-2 underline hover:text-ink">
               Clear filters
             </button>
-          </div>
-        )}
+          )}
+        </div>
+      )}
 
-        {/* Initial state */}
-        {!loading && !searched && (
-          <div className="bg-white rounded-xl border border-slate-200 p-8 sm:p-12 text-center">
-            <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
+      {error && (
+        <div className="mb-5 rounded-lg border border-danger/40 bg-danger-tint px-4 py-3 text-sm text-danger" role="alert">
+          {error}
+        </div>
+      )}
+
+      {loading && (
+        <div className="panel overflow-hidden" aria-label="Loading results">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex items-center gap-5 border-b border-line px-5 py-4 last:border-b-0">
+              <div className="h-5 w-20 animate-pulse rounded bg-surface-2" />
+              <div className="h-4 flex-1 animate-pulse rounded bg-surface-2" />
+              <div className="hidden h-2.5 w-40 animate-pulse rounded bg-surface-2 md:block" />
             </div>
-            <h2 className="text-lg font-semibold text-slate-800 mb-2">Search for courses</h2>
-            <p className="text-slate-500 text-sm max-w-sm mx-auto">
-              Enter a subject code, course number, or CRN to find courses
-            </p>
+          ))}
+        </div>
+      )}
+
+      {!loading && searched && courses.length > 0 && (
+        <>
+          <p className="mb-2 text-sm text-faint">
+            {groups.length} {groups.length === 1 ? 'course' : 'courses'} · {filteredCourses.length}{' '}
+            {filteredCourses.length === 1 ? 'section' : 'sections'}
+            {filteredCourses.length !== courses.length && ` (of ${courses.length})`}
+          </p>
+          {truncated && (
+            <div className="mb-3 flex items-start gap-2 rounded-lg border border-line bg-surface px-4 py-3 text-sm text-ink-2">
+              <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0 text-limited" />
+              {groupByCourse(courses).length === 1 ? (
+                <span>
+                  {lastCode} has more than {RESULT_CAP} sections and search shows the first {RESULT_CAP}. To find a
+                  specific section, search its 5-digit CRN.
+                </span>
+              ) : (
+                <span>
+                  Showing the first {RESULT_CAP} sections for &ldquo;{lastQuery}&rdquo;. Search one course, like{' '}
+                  <button type="button" className="font-medium text-ink underline" onClick={() => runExample(lastCode)}>
+                    {lastCode}
+                  </button>
+                  , to see all of its sections.
+                </span>
+              )}
+            </div>
+          )}
+          {groups.length > 0 ? (
+            <div className="panel overflow-hidden">
+              {groups.map((g) => (
+                <CourseGroup
+                  key={g.key}
+                  group={g}
+                  expanded={expanded.has(g.key)}
+                  onToggle={() => toggleGroup(g.key)}
+                  truncated={truncated && g.code === lastCode && groupByCourse(courses).length > 1}
+                  trackedKeys={trackedKeys}
+                  trackingKey={trackingKey}
+                  trackErrors={trackErrors}
+                  onTrack={handleTrack}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="panel px-6 py-10 text-center">
+              <p className="text-ink-2">No sections match these filters.</p>
+              <button type="button" onClick={clearFilters} className="mt-2 font-medium text-ink underline">
+                Clear filters
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {!loading && searched && !error && courses.length === 0 && (
+        <div className="panel px-6 py-10 text-center">
+          <p className="font-medium">No sections found for &ldquo;{lastQuery}&rdquo;.</p>
+          <p className="mt-1 text-sm text-faint">Try a subject (CS), a course (CS 18000), a 5-digit CRN, or words from the title.</p>
+        </div>
+      )}
+
+      {!loading && !searched && (
+        <div className="panel px-5 py-6 sm:px-6">
+          <p className="mb-4 text-ink-2">Search by subject, course number, CRN, or title. Some places to start:</p>
+          <div className="flex flex-wrap gap-3">
+            {EXAMPLES.map((ex) => (
+              <button key={ex.q} type="button" onClick={() => runExample(ex.q)} className="btn-secondary">
+                <span className="font-cond text-base font-semibold">{ex.q}</span>
+                <span className="font-normal text-faint">{ex.note}</span>
+              </button>
+            ))}
           </div>
-        )}
-      </div>
+          <p className="mt-5 text-sm text-faint">
+            Seat counts appear once a section is tracked by anyone. Open a course to see when its sections meet and how
+            each instructor has graded it.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

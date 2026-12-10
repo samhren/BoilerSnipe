@@ -16,8 +16,9 @@ function App() {
   return (
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
-        <div className="min-h-screen bg-gray-50">
+        <div className="flex min-h-screen flex-col bg-ground text-ink">
           <Navbar />
+          <main className="flex-1">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
@@ -42,6 +43,7 @@ function App() {
             <Route path="/terms" element={<Terms />} />
             <Route path="/about" element={<About />} />
           </Routes>
+          </main>
           <Footer />
         </div>
       </AuthProvider>

@@ -30,14 +30,14 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center px-4">
+    <div className="flex justify-center px-4 py-12 sm:py-20">
       <div className="max-w-md w-full">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-800 mb-2">Welcome Back</h1>
-          <p className="text-gray-600">Login to track your courses</p>
+        <div className="mb-8">
+          <h1 className="mb-2 font-cond text-4xl font-semibold">Log in</h1>
+          <p className="text-ink-2">Pick up where you left off: your tracked sections and alerts.</p>
         </div>
 
-        <div className="card">
+        <div className="panel p-6 sm:p-8">
           <div className="mb-6">
             <div className="flex justify-center mb-6">
               <GoogleLogin
@@ -52,7 +52,7 @@ const Login = () => {
                   setLoading(false);
                 }}
                 onError={() => {
-                  setError('Google Login Failed');
+                  setError('Google sign-in failed. Try again, or use email below.');
                 }}
                 useOneTap
               />
@@ -60,23 +60,23 @@ const Login = () => {
 
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-300"></div>
+                <div className="w-full border-t border-line"></div>
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-gray-500">Or continue with email</span>
+                <span className="bg-surface px-2 text-faint">Or continue with email</span>
               </div>
             </div>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
-              <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+              <div className="rounded-lg border border-danger/40 bg-danger-tint px-4 py-3 text-sm text-danger">
                 {error}
               </div>
             )}
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-ink">
                 Email
               </label>
               <input
@@ -91,7 +91,7 @@ const Login = () => {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">
                 Password
               </label>
               <input
@@ -110,15 +110,13 @@ const Login = () => {
               disabled={loading}
               className="w-full btn-primary"
             >
-              {loading ? 'Logging in...' : 'Login'}
+              {loading ? 'Logging in...' : 'Log in'}
             </button>
           </form>
 
-
-
-          <div className="mt-6 text-center text-sm text-gray-600">
+          <div className="mt-6 text-center text-sm text-ink-2">
             Don't have an account?{' '}
-            <Link to="/register" className="text-purdue-gold font-semibold hover:underline">
+            <Link to="/register" className="font-semibold text-ink underline decoration-rush decoration-2 hover:decoration-ink">
               Sign up
             </Link>
           </div>
