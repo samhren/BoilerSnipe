@@ -275,8 +275,14 @@ class CatalogBanner:
         if row.get("term") != criteria.get("txt_term"):
             return False
         if "txt_keywordlike" in criteria:
+            # Like the real host, a keyword matches course numbers and titles
+            # as well as CRNs: CRN 16400 also finds every "CM 16400" section.
             keyword = str(criteria["txt_keywordlike"])
-            return row["courseReferenceNumber"] == keyword or keyword.lower() in row["courseTitle"].lower()
+            return (
+                row["courseReferenceNumber"] == keyword
+                or row["courseNumber"] == keyword
+                or keyword.lower() in row["courseTitle"].lower()
+            )
         subjects = criteria.get("txt_subject")
         if isinstance(subjects, (list, tuple)):
             return False  # Banner answers a repeated parameter with nothing.

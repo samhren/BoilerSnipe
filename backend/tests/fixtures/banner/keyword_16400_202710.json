@@ -1,0 +1,2954 @@
+{
+ "success": true,
+ "totalCount": 35,
+ "data": [
+  {
+   "id": 1240134,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11682",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "002",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Rahul Pawan Ajmera",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "0930",
+      "endTime": "1120",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11682",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11682",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11682",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240135,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11683",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "003",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Siddhi Shivaji Shinde",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1330",
+      "endTime": "1520",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11683",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11683",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11683",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240138,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11686",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "004",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 20,
+   "seatsAvailable": 2,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Jiashu Hu",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "0730",
+      "endTime": "0920",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11686",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11686",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11686",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240162,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11715",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "005",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Bhoomi Haresh Bakrania",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1130",
+      "endTime": "1320",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11715",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11715",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11715",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240163,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11716",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "006",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 21,
+   "seatsAvailable": 1,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Bhoomi Haresh Bakrania",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "0730",
+      "endTime": "0920",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": false,
+      "friday": true,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11716",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11716",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11716",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240166,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11719",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "007",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Siddhi Shivaji Shinde",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1130",
+      "endTime": "1320",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11719",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11719",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11719",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240175,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11729",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "008",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 21,
+   "seatsAvailable": 1,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Siddhi Shivaji Shinde",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1330",
+      "endTime": "1520",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": false,
+      "friday": true,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11729",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11729",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11729",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240177,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11731",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "009",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Jiashu Hu",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1530",
+      "endTime": "1720",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11731",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11731",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11731",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240179,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11733",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "010",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Rahul Pawan Ajmera",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "0930",
+      "endTime": "1120",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11733",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11733",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11733",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240184,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11740",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "011",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Rahul Pawan Ajmera",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1530",
+      "endTime": "1720",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": false,
+      "friday": true,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11740",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11740",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11740",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240188,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11744",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "012",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Bhoomi Haresh Bakrania",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1530",
+      "endTime": "1720",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11744",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11744",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11744",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240202,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11766",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "013",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Jiashu Hu",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1330",
+      "endTime": "1520",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11766",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11766",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11766",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240203,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11767",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "014",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Siddhi Shivaji Shinde",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1330",
+      "endTime": "1520",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11767",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11767",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11767",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240211,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11775",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "015",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 22,
+   "enrollment": 22,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": false
+    },
+    {
+     "displayName": "Bhoomi Haresh Bakrania",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1130",
+      "endTime": "1320",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "116",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11775",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11775",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11775",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1271460,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "19103",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "016",
+   "campusDescription": "Indianapolis and W Lafayette",
+   "scheduleTypeDescription": "Lecture",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 2,
+   "maximumEnrollment": 20,
+   "enrollment": 19,
+   "seatsAvailable": 1,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A4",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Esra Tepeli",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1030",
+      "endTime": "1120",
+      "building": "SL",
+      "buildingDescription": "Engr/Science &amp; Tech",
+      "room": "050",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "19103",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "19103",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "19103",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1271463,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "19107",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "019",
+   "campusDescription": "Indianapolis and W Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 20,
+   "enrollment": 19,
+   "seatsAvailable": 1,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A5",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Esra Tepeli",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1330",
+      "endTime": "1520",
+      "building": "ET",
+      "buildingDescription": "Engineering/Technology",
+      "room": "220",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "19107",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "19107",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "19107",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1271794,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "19405",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "020",
+   "campusDescription": "Indianapolis and W Lafayette",
+   "scheduleTypeDescription": "Laboratory Preparation",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 20,
+   "enrollment": 19,
+   "seatsAvailable": 1,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A6",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Esra Tepeli",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1530",
+      "endTime": "1620",
+      "building": "ET",
+      "buildingDescription": "Engineering/Technology",
+      "room": "220",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "19405",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "19405",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "19405",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240222,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11786",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "SC1",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Lecture",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 2,
+   "maximumEnrollment": 329,
+   "enrollment": 322,
+   "seatsAvailable": 7,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A1",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1730",
+      "endTime": "1820",
+      "building": "WALC",
+      "buildingDescription": "Wilmeth Active Learning Center",
+      "room": "1055",
+      "monday": true,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11786",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11786",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11786",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1240221,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "11785",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "CM",
+   "subjectDescription": "CM-Construction Management",
+   "sequenceNumber": "SC2",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory Preparation",
+   "courseTitle": "Construction Graphics And Digital Documentation",
+   "creditHours": 0,
+   "maximumEnrollment": 329,
+   "enrollment": 322,
+   "seatsAvailable": 7,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A3",
+   "isSectionLinked": true,
+   "subjectCourse": "CM16400",
+   "faculty": [
+    {
+     "displayName": "Clark A Cory",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1730",
+      "endTime": "1820",
+      "building": "WALC",
+      "buildingDescription": "Wilmeth Active Learning Center",
+      "room": "1055",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "11785",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "DPCR",
+     "courseReferenceNumber": "11785",
+     "description": "Dept Credit",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "11785",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1252523,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "26681",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "006",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 3,
+   "maximumEnrollment": 60,
+   "enrollment": 52,
+   "seatsAvailable": 8,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Charles Gregory Jensen",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1330",
+      "endTime": "1520",
+      "building": "ME",
+      "buildingDescription": "Mechanical Engineering Bldg",
+      "room": "1015",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "26681",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1252524,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "26682",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "007",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 3,
+   "maximumEnrollment": 60,
+   "enrollment": 58,
+   "seatsAvailable": 2,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Charles Gregory Jensen",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1130",
+      "endTime": "1320",
+      "building": "ME",
+      "buildingDescription": "Mechanical Engineering Bldg",
+      "room": "1015",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "26682",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1252525,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "26683",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "008",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 3,
+   "maximumEnrollment": 60,
+   "enrollment": 60,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Charles Gregory Jensen",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "0930",
+      "endTime": "1120",
+      "building": "ME",
+      "buildingDescription": "Mechanical Engineering Bldg",
+      "room": "1015",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "26683",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1252526,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "26684",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "009",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Lecture",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 0,
+   "maximumEnrollment": 100,
+   "enrollment": 79,
+   "seatsAvailable": 21,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A3",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Charles Gregory Jensen",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1130",
+      "endTime": "1220",
+      "building": "HAMP",
+      "buildingDescription": "Hampton Hall of Civil Engnrng",
+      "room": "1144",
+      "monday": true,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "26684",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1252527,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "26685",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "010",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Lecture",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 0,
+   "maximumEnrollment": 100,
+   "enrollment": 85,
+   "seatsAvailable": 15,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A3",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Charles Gregory Jensen",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "0930",
+      "endTime": "1020",
+      "building": "LWSN",
+      "buildingDescription": "Lawson Computer Science Bldg",
+      "room": "1142",
+      "monday": true,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "26685",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1252529,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "26687",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "011",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Lecture",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 0,
+   "maximumEnrollment": 100,
+   "enrollment": 72,
+   "seatsAvailable": 28,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A3",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Charles Gregory Jensen",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1430",
+      "endTime": "1520",
+      "building": "PHYS",
+      "buildingDescription": "Physics Building",
+      "room": "223",
+      "monday": true,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "26687",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1267747,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "12018",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "012",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 3,
+   "maximumEnrollment": 60,
+   "enrollment": 39,
+   "seatsAvailable": 21,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Charles Gregory Jensen",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1530",
+      "endTime": "1720",
+      "building": "ME",
+      "buildingDescription": "Mechanical Engineering Bldg",
+      "room": "1015",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "12018",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1267748,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "12019",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "013",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 3,
+   "maximumEnrollment": 60,
+   "enrollment": 26,
+   "seatsAvailable": 34,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Charles Gregory Jensen",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1730",
+      "endTime": "1920",
+      "building": "ME",
+      "buildingDescription": "Mechanical Engineering Bldg",
+      "room": "1015",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "12019",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1270484,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "17319",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "017",
+   "campusDescription": "Indianapolis and W Lafayette",
+   "scheduleTypeDescription": "Lecture",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 3,
+   "maximumEnrollment": 120,
+   "enrollment": 110,
+   "seatsAvailable": 10,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A1",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Hazim A El-Mounayri",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1130",
+      "endTime": "1220",
+      "building": "IO",
+      "buildingDescription": "Innovation Hall",
+      "room": "105",
+      "monday": true,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "17319",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1270485,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "17320",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "018",
+   "campusDescription": "Indianapolis and W Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 0,
+   "maximumEnrollment": 30,
+   "enrollment": 30,
+   "seatsAvailable": 0,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": "A4",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Hazim A El-Mounayri",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1230",
+      "endTime": "1620",
+      "building": "ET",
+      "buildingDescription": "Engineering/Technology",
+      "room": "006",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "17320",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1270486,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "17323",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "019",
+   "campusDescription": "Indianapolis and W Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 0,
+   "maximumEnrollment": 30,
+   "enrollment": 28,
+   "seatsAvailable": 2,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A4",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Hazim A El-Mounayri",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "0830",
+      "endTime": "1220",
+      "building": "ET",
+      "buildingDescription": "Engineering/Technology",
+      "room": "006",
+      "monday": false,
+      "tuesday": true,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "17323",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1270487,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "17351",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "020",
+   "campusDescription": "Indianapolis and W Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 0,
+   "maximumEnrollment": 30,
+   "enrollment": 26,
+   "seatsAvailable": 4,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A4",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Hazim A El-Mounayri",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1230",
+      "endTime": "1620",
+      "building": "ET",
+      "buildingDescription": "Engineering/Technology",
+      "room": "006",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "17351",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1270488,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "17352",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "ME",
+   "subjectDescription": "ME-Mechanical Engineering",
+   "sequenceNumber": "021",
+   "campusDescription": "Indianapolis and W Lafayette",
+   "scheduleTypeDescription": "Laboratory",
+   "courseTitle": "Geometric And Annotation Modeling",
+   "creditHours": 0,
+   "maximumEnrollment": 30,
+   "enrollment": 26,
+   "seatsAvailable": 4,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A4",
+   "isSectionLinked": true,
+   "subjectCourse": "ME16400",
+   "faculty": [
+    {
+     "displayName": "Hazim A El-Mounayri",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "0830",
+      "endTime": "1220",
+      "building": "ET",
+      "buildingDescription": "Engineering/Technology",
+      "room": "006",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": true,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "17352",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1244046,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "16400",
+   "partOfTerm": "1",
+   "courseNumber": "30300",
+   "courseDisplay": "30300",
+   "subject": "NUTR",
+   "subjectDescription": "NUTR-Nutrition Science",
+   "sequenceNumber": "Y05",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Distance Learning",
+   "courseTitle": "Essentials Of Nutrition",
+   "creditHours": 3,
+   "maximumEnrollment": 40,
+   "enrollment": 41,
+   "seatsAvailable": -1,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 3,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": false,
+   "linkIdentifier": null,
+   "isSectionLinked": false,
+   "subjectCourse": "NUTR30300",
+   "faculty": [
+    {
+     "displayName": "Cordelia A Running",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": null,
+      "endTime": null,
+      "building": "ASYNC",
+      "buildingDescription": "Asynchronous Online Learning",
+      "room": "ONLINE",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CREX",
+     "courseReferenceNumber": "16400",
+     "description": "Credit By Exam",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "CTL",
+     "courseReferenceNumber": "16400",
+     "description": "Core Transfer Library",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LA14",
+     "courseReferenceNumber": "16400",
+     "description": "LA Natural Science",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "M01",
+     "courseReferenceNumber": "16400",
+     "description": "M Natural Science",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "TC03",
+     "courseReferenceNumber": "16400",
+     "description": "GTC-Science",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "UC04",
+     "courseReferenceNumber": "16400",
+     "description": "UC-Science",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "UPPR",
+     "courseReferenceNumber": "16400",
+     "description": "Upper Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": "DO",
+   "instructionalMethodDescription": "Online"
+  },
+  {
+   "id": 1254954,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "29380",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "THTR",
+   "subjectDescription": "THTR-Theatre",
+   "sequenceNumber": "001",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Lecture",
+   "courseTitle": "Introduction To Theatre Organization And Management",
+   "creditHours": 2,
+   "maximumEnrollment": 14,
+   "enrollment": 12,
+   "seatsAvailable": 2,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A1",
+   "isSectionLinked": true,
+   "subjectCourse": "THTR16400",
+   "faculty": [
+    {
+     "displayName": "Lucy Elaine Yahr",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": "1230",
+      "endTime": "1320",
+      "building": "PAO",
+      "buildingDescription": "Pao Hall of Visual &amp; Perf Arts",
+      "room": "2150",
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": false,
+      "friday": true,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LEPW",
+     "courseReferenceNumber": "29380",
+     "description": "Provost Low Enroll Perm Waiver",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "29380",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  },
+  {
+   "id": 1254955,
+   "term": "202710",
+   "termDesc": "Fall 2026",
+   "courseReferenceNumber": "29381",
+   "partOfTerm": "1",
+   "courseNumber": "16400",
+   "courseDisplay": "16400",
+   "subject": "THTR",
+   "subjectDescription": "THTR-Theatre",
+   "sequenceNumber": "002",
+   "campusDescription": "West Lafayette",
+   "scheduleTypeDescription": "Studio",
+   "courseTitle": "Introduction To Theatre Organization And Management",
+   "creditHours": 0,
+   "maximumEnrollment": 14,
+   "enrollment": 12,
+   "seatsAvailable": 2,
+   "waitCapacity": 0,
+   "waitCount": 0,
+   "waitAvailable": 0,
+   "crossList": null,
+   "crossListCapacity": null,
+   "crossListCount": null,
+   "crossListAvailable": null,
+   "creditHourHigh": 2,
+   "creditHourLow": 0,
+   "creditHourIndicator": "OR",
+   "openSection": true,
+   "linkIdentifier": "A2",
+   "isSectionLinked": true,
+   "subjectCourse": "THTR16400",
+   "faculty": [
+    {
+     "displayName": "Lucy Elaine Yahr",
+     "primaryIndicator": true
+    }
+   ],
+   "meetingsFaculty": [
+    {
+     "meetingTime": {
+      "beginTime": null,
+      "endTime": null,
+      "building": null,
+      "buildingDescription": null,
+      "room": null,
+      "monday": false,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false,
+      "startDate": "08/24/2026",
+      "endDate": "12/12/2026"
+     }
+    }
+   ],
+   "reservedSeatSummary": null,
+   "sectionAttributes": [
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LEPW",
+     "courseReferenceNumber": "29381",
+     "description": "Provost Low Enroll Perm Waiver",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    },
+    {
+     "class": "net.hedtech.banner.student.schedule.SectionDegreeProgramAttributeDecorator",
+     "code": "LOWR",
+     "courseReferenceNumber": "29381",
+     "description": "Lower Division",
+     "isZTCAttribute": false,
+     "termCode": "202710"
+    }
+   ],
+   "instructionalMethod": null,
+   "instructionalMethodDescription": null
+  }
+ ],
+ "pageOffset": 0,
+ "pageMaxSize": 500,
+ "sectionsFetchedCount": 35,
+ "pathMode": "search"
+}
