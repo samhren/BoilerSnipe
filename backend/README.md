@@ -110,13 +110,14 @@ Every request goes through one adaptive pacer, shared by the sniper and the inve
 - Delists sections that dropped out of a subject, but only after a complete fetch of that subject
 
 ### Seat Sniper
-- Walks active tracks in every open Fall or Spring term, never-checked courses first
-- One check is `POST /ssb/classSearch/resetDataForm` plus a `searchResults` keyword search for the CRN
+- Sweeps active tracks in every open Fall or Spring term in bulk: `app/sweep_plan.py` groups them into the fewest `searchResults` listings (usually one `txt_subject=CS,MA,...` listing per term, 500 sections per page), each preceded by one `POST /ssb/classSearch/resetDataForm`
+- Brand-new tracks are read within seconds by a CRN keyword search on a second session, so a listing in progress is never disturbed
 - Remaining seats are `seatsAvailable`, capped by `crossListAvailable` for cross-listed sections
 - A lost session (`pathMode: null`) is re-initialised, never mistaken for a cancelled section
+- A tracked section counts as missing only from a complete listing (one session, one totalCount, every row accounted for), and the miss that would delist it is confirmed by a CRN lookup first
 - A track's first reading is a baseline; later transitions (closed to open, open to closed) send email via Resend
 - Consecutive unparseable responses pause all requests (systemic failure guard)
-- Writes a heartbeat to `app_state` each segment and emails `ALERT_EMAIL` once per incident
+- Writes a heartbeat to `app_state` every sweep (and at least once a minute) and emails `ALERT_EMAIL` once per incident
 
 ## Database Schema
 
@@ -152,10 +153,11 @@ Edit `.env` to configure:
 - **RESEND_API_KEY**: Resend credentials for email notifications
 - **PROXY_URL**: Optional proxy for rotating IPs
 - **INVENTORY_CRON**: Cron expression for inventory scraper schedule
-- **SNIPER_PACER_START_RATE** / **SNIPER_PACER_MIN_RATE** / **SNIPER_PACER_MAX_RATE**: Request rate band for the adaptive pacer (a seat check is two requests)
+- **SNIPER_PACER_START_RATE** / **SNIPER_PACER_MIN_RATE** / **SNIPER_PACER_MAX_RATE**: Request rate band for the adaptive pacer (every HTTP request counts)
+- **SNIPER_MIN_SWEEP_SECONDS**: Shortest gap between the starts of two bulk sweeps of every tracked course
 - **CURRENT_TERM_CODE** / **CURRENT_TERM_NAME**: Leave empty for automatic term selection; set only to override
 - **ALERT_EMAIL**: Admin address for "sniper not functioning" and "recovered" emails
-- **HEALTHCHECK_PING_URL**: Optional dead-man's switch pinged after every healthy segment
+- **HEALTHCHECK_PING_URL**: Optional dead-man's switch pinged after every healthy sweep
 - **INVENTORY_SUBJECTS**: Comma-separated subject list for the inventory scraper
 - **RUN_STARTUP_INVENTORY_ONCE**: Run current-term inventory once on each worker start
 - **ENABLE_RECURRING_INVENTORY**: Keep inventory scraping on cron after the startup scrape

@@ -24,7 +24,7 @@ We call only these endpoints, the same ones the public class search page uses:
 - `classSearch/getTerms` to learn which terms exist and which are still open
 - `term/search` to start an anonymous search session for a term
 - `classSearch/resetDataForm` to clear the previous search in that session
-- `searchResults/searchResults` to look up one CRN, or one subject's sections
+- `searchResults/searchResults` to look up one CRN, or list the sections of one or more subjects (or of one course)
 
 From the results we keep only:
 
@@ -36,14 +36,19 @@ We do not read, store, or transmit any personal information about any student fr
 ## How often we request pages
 
 - **Seat checks** run continuously, but only for course sections that at least one signed-in user is actively tracking.
-  We do not poll the full catalog for seat counts.
-  One seat check is two requests (clear the previous search, then search for the CRN).
+  Rather than look each tracked section up on its own, we list the subjects that contain tracked sections in one search per term, up to 500 sections per request, and read the tracked sections out of it.
+  For roughly 650 tracked sections across 50 subjects that is a few dozen requests per refresh, where looking them up one by one took about 1,300.
+  A subject with only one or two tracked courses may be searched by course number instead, when that takes fewer requests.
+  We never list subjects nobody is tracking, and a refresh starts at most once a minute.
+  Each search is preceded by one request that clears the previous search.
+  A section someone has only just started tracking is looked up on its own once, so its first seat count appears within seconds.
   A single adaptive pacer governs every outbound request, seat checks and course listings alike: it starts at 0.5 requests per second, never exceeds 0.9, backs off multiplicatively the moment we see a throttle response, and only creeps back up after a long clean run.
   We have not measured your rate limit and will not probe it.
   If we start receiving errors we cannot understand, the worker stops contacting Purdue and retries once every 15 minutes.
-  See `backend/workers/sniper.py` and the `SNIPER_PACER_*` settings.
+  See `backend/workers/sniper.py`, `backend/app/sweep_plan.py` and the `SNIPER_*` settings.
 - **The term list** is read when the background worker starts and every six hours, one request each time.
 - **Course listings** for the current term are collected one subject at a time, up to 500 sections per request, when the current term changes and optionally on a weekly schedule, to keep search results current.
+  They share the same pacer and give way to seat checks, so they never add to the overall request rate.
   See `backend/workers/inventory_scraper.py` and the `INVENTORY_CRON` setting.
 
 ## How to identify our traffic

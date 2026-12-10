@@ -48,7 +48,7 @@ This runs all background work:
 
 - **Term resolution**: on startup and every `TERM_REFRESH_HOURS`, picks the current term from Purdue's term list and scrapes the inventory when it changes
 - **Inventory Scraper**: optionally weekly on Sunday at 2 AM (`INVENTORY_CRON`)
-- **Seat Sniper**: a continuous walk of the tracked-course queue, paced by `SNIPER_PACER_*`
+- **Seat Sniper**: continuous bulk sweeps of every tracked course, paced by `SNIPER_PACER_*`
 
 ---
 
@@ -151,20 +151,21 @@ RUN_STARTUP_INVENTORY_ONCE=true    # One inventory scrape when the worker starts
 ENABLE_RECURRING_INVENTORY=false   # Whether to also honor INVENTORY_CRON
 ```
 
-The seat sniper is not on a schedule. It walks the tracked-course queue
-continuously, and an AIMD pacer decides how fast:
+The seat sniper is not on a schedule.
+It sweeps every tracked course in bulk, a few multi-subject listings of up to 500 sections per request, and starts the next sweep as soon as the last one is done but no sooner than `SNIPER_MIN_SWEEP_SECONDS` after it began.
+An AIMD pacer decides how fast requests go out:
 
 ```env
 SNIPER_PACER_START_RATE=0.5        # Requests per second to start at
 SNIPER_PACER_MIN_RATE=0.2          # Floor, never backs off below this
 SNIPER_PACER_MAX_RATE=0.9          # Ceiling, never climbs above this
 SNIPER_PACER_RECOVERY_SECONDS=15   # Idle pause after Purdue throttles us
-SNIPER_COURSE_REFRESH_SECONDS=300  # How often the tracked-course queue reloads
+SNIPER_MIN_SWEEP_SECONDS=60        # Shortest gap between the starts of two sweeps
 ```
 
 Be conservative with `SNIPER_PACER_MAX_RATE`.
 It directly bounds request volume against Purdue's servers.
-The Banner 9 host's rate limit is undocumented and unmeasured, and every request counts (a seat check is two).
+The Banner 9 host's rate limit is undocumented and unmeasured, and every request counts, including the reset before each listing.
 
 ### Term
 
@@ -186,7 +187,7 @@ Set `CURRENT_TERM_CODE` only to override the automatic choice.
 - `GET /api/health` is a liveness check and always answers 200 while the API is up.
 - `GET /api/health/sniper` answers 503, with the reasons, when the sniper is not keeping tracked seat counts fresh or the worker heartbeat is stale.
 - `ALERT_EMAIL` gets one email when the sniper stops functioning and one when it recovers.
-- `HEALTHCHECK_PING_URL` is pinged after every healthy sniper segment, as a dead-man's switch.
+- `HEALTHCHECK_PING_URL` is pinged after every healthy sniper sweep, as a dead-man's switch.
 
 ---
 

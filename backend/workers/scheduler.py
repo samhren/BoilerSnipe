@@ -1,7 +1,7 @@
 """
 Background worker: seat sniper, term resolution and inventory.
 
-- The seat sniper runs continuously in its own thread.
+- The seat sniper sweeps continuously in its own thread.
 - Terms are resolved from Banner on startup and every TERM_REFRESH_HOURS. When
   the current term changes (including the very first resolution) the new
   term's inventory is scraped automatically.
@@ -92,7 +92,7 @@ def job_startup_inventory(term_changed: bool) -> None:
 
 
 def start_seat_sniper(stop_event: threading.Event) -> threading.Thread:
-    """Run the seat sniper as a continuous background walk.
+    """Run the seat sniper's sweeps in a background thread.
 
     It runs in a thread so the blocking scheduler can own the term refresh
     and inventory jobs. It starts before any startup inventory: tracked
@@ -163,12 +163,12 @@ def start_scheduler():
 
     logger.info(
         "BoilerSnipe worker starting. Term refresh every %sh; recurring inventory %s; "
-        "seat sniper continuous at %s req/s (adaptive %s-%s), queue refresh every %ss; "
+        "seat sniper at %s req/s (adaptive %s-%s), a sweep at most every %ss; "
         "alerts %s; healthcheck ping %s.",
         settings.TERM_REFRESH_HOURS,
         settings.INVENTORY_CRON if settings.ENABLE_RECURRING_INVENTORY else "disabled",
         settings.SNIPER_PACER_START_RATE, settings.SNIPER_PACER_MIN_RATE,
-        settings.SNIPER_PACER_MAX_RATE, settings.SNIPER_COURSE_REFRESH_SECONDS,
+        settings.SNIPER_PACER_MAX_RATE, settings.SNIPER_MIN_SWEEP_SECONDS,
         "to " + settings.ALERT_EMAIL if settings.ALERT_EMAIL else "disabled",
         "enabled" if settings.HEALTHCHECK_PING_URL else "disabled",
     )

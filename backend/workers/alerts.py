@@ -2,14 +2,14 @@
 Admin alerting for a sniper that has stopped working.
 
 The sniper was dead from 2026-10-10 until the Banner 9 migration and nobody
-was told: the logs said so loudly, but nobody reads logs. After every segment
+was told: the logs said so loudly, but nobody reads logs. After every sweep
 the worker evaluates the same health verdict that `/api/health/sniper` serves
 and, on a transition into or out of "not functioning", emails ALERT_EMAIL once
 per incident. The last alerted state lives in `app_state` so a restart does not
 re-alert an incident that is already known.
 
 A worker that is dead cannot email anyone, which is what HEALTHCHECK_PING_URL
-is for: the worker pings it after every healthy segment, and the external
+is for: the worker pings it after every healthy sweep, and the external
 service alarms when the pings stop.
 """
 
@@ -60,14 +60,16 @@ def _alert_html(health: Dict, healthy: bool) -> str:
     term = health.get("term") or {}
     reasons = "".join(f"<li>{html.escape(r)}</li>" for r in health.get("reasons") or [])
     heartbeat = health.get("heartbeat") or {}
-    segment = heartbeat.get("segment") or {}
+    sweep = heartbeat.get("sweep") or {}
     rows = [
         ("Current term", f"{term.get('name')} ({term.get('code')}, {term.get('source')})"),
         ("Checked terms", ", ".join(term.get("checked_terms") or [])),
         ("Tracked courses", health.get("tracked_courses")),
         ("Last successful check", health.get("last_successful_check") or "never"),
         ("Oldest successful check", health.get("oldest_successful_check") or "never"),
-        ("Last segment outcomes", json.dumps(segment.get("status_counts") or {})),
+        ("Last sweep outcomes", json.dumps(sweep.get("status_counts") or {})),
+        ("Last sweep", f"{sweep.get('courses_refreshed')} course(s) refreshed with "
+                       f"{sweep.get('requests')} request(s) in {sweep.get('duration_seconds')}s"),
         ("Pacer rate", heartbeat.get("pacer_rate")),
     ]
     table = "".join(
@@ -121,7 +123,7 @@ def evaluate_and_alert(db: Session, health: Optional[Dict] = None) -> Optional[s
             settings.ALERT_EMAIL, subject, _alert_html(health, healthy)
         )
         if not sent:
-            # Leave the stored state alone so the next segment retries.
+            # Leave the stored state alone so the next sweep retries.
             logger.error("Could not send the sniper %s alert: %s", transition, error)
             return None
 
@@ -145,8 +147,8 @@ def ping_healthcheck() -> bool:
         return False
 
 
-def report_segment(db: Session) -> Dict:
-    """After-segment hook: alert on transitions and ping when healthy."""
+def report_sweep(db: Session) -> Dict:
+    """After-sweep hook: alert on transitions and ping when healthy."""
     try:
         health = compute_sniper_health(db)
     except Exception as e:

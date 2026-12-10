@@ -35,6 +35,7 @@ from typing import Callable, Dict, Iterator, List, Optional, Sequence
 import requests
 
 from app.config import settings
+from app.sweep_plan import BANNER_PAGE_SIZE
 from app.terms import Term, parse_terms
 
 
@@ -60,13 +61,14 @@ class CheckStatus(str, Enum):
     SECTION_GONE = "section_gone"
 
 
-# A check is a reset plus a search; the occasional session init adds one more.
-# Health budgets use this to convert the pacer's request rate into checks.
-REQUESTS_PER_CHECK = 2
-
 # Banner's idle timeout is 30 minutes. Re-initialising a little early costs one
 # request and avoids ever reading a timed-out session as an empty result.
 SESSION_MAX_AGE_SECONDS = 25 * 60
+
+# A multi-page listing starts on a session with at least this much life left,
+# so the 25-minute renewal does not land halfway through it. A listing whose
+# pages came from two sessions is still read, but cannot prove a section gone.
+LISTING_SESSION_HEADROOM_SECONDS = 5 * 60
 
 # Status codes that mean "stop asking for a while". 403 is how F5 ASM rejects
 # a request it has decided to block.
@@ -288,6 +290,54 @@ def parse_section(row: Dict) -> SectionSnapshot:
     )
 
 
+def row_crn(row) -> Optional[str]:
+    """The CRN of a raw row, if it has a readable one."""
+    if not isinstance(row, dict):
+        return None
+    value = row.get("courseReferenceNumber")
+    if value is None or isinstance(value, (dict, list, bool)):
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+@dataclass
+class ListingPage:
+    """One page of a multi-section listing, as Banner returned it.
+
+    `session_id` identifies the Banner session that served the page. A
+    listing whose pages came from more than one session was re-initialised
+    partway (a lost or renewed session), so it is not proof of absence.
+    """
+
+    offset: int
+    total: int
+    rows: List[Dict]
+    session_id: str
+
+    def parse(self) -> "ParsedPage":
+        """Decode the rows one by one, keeping the good ones.
+
+        One odd row must not cost a whole 500-row page of readings, so a row
+        that fails to parse is reported alongside its CRN (if readable)
+        instead of failing the page.
+        """
+        parsed = ParsedPage()
+        for row in self.rows:
+            try:
+                parsed.sections.append(parse_section(row))
+            except ValueError as exc:
+                parsed.bad_rows.append((row_crn(row), str(exc)))
+        return parsed
+
+
+@dataclass
+class ParsedPage:
+    sections: List[SectionSnapshot] = field(default_factory=list)
+    # (CRN or None, reason) for each row that did not parse.
+    bad_rows: List[tuple] = field(default_factory=list)
+
+
 def looks_like_f5_rejection(body: str) -> bool:
     """Whether a response body is F5 ASM's "request rejected" page."""
     if not body:
@@ -333,6 +383,8 @@ class BannerClient:
         self.clock = clock
         self._sessions: Dict[str, _TermSession] = {}
         self._anonymous: Optional[requests.Session] = None
+        # Every HTTP request this client has issued, for per-sweep accounting.
+        self.request_count = 0
 
     # --- Transport ----------------------------------------------------------
 
@@ -360,6 +412,7 @@ class BannerClient:
         """Issue one paced request. Returns decoded JSON (or text) or raises BannerError."""
         if self.throttle is not None:
             self.throttle()
+        self.request_count += 1
 
         url = f"{self.base_url}{path}"
         try:
@@ -404,9 +457,10 @@ class BannerClient:
 
     # --- Session ------------------------------------------------------------
 
-    def _ensure_session(self, term_code: str) -> _TermSession:
+    def _ensure_session(self, term_code: str, headroom: float = 0.0) -> _TermSession:
+        """A live session for the term with at least `headroom` seconds of life left."""
         session = self._sessions.get(term_code)
-        if session is not None and self.clock() - session.started_at < SESSION_MAX_AGE_SECONDS:
+        if session is not None and self.clock() - session.started_at < SESSION_MAX_AGE_SECONDS - headroom:
             return session
         return self._start_session(term_code)
 
@@ -438,14 +492,16 @@ class BannerClient:
         if session is not None:
             session.http.close()
 
-    def _search(self, term_code: str, criteria: Dict, page_offset: int, page_size: int) -> Dict:
+    def _search(
+        self, term_code: str, criteria: Dict, page_offset: int, page_size: int, headroom: float = 0.0
+    ) -> Dict:
         """One searchResults page inside a valid session.
 
         Re-initialises once if Banner reports the session lost. Raises
         BannerError on anything it cannot classify as a real result.
         """
         for attempt in (1, 2):
-            session = self._ensure_session(term_code)
+            session = self._ensure_session(term_code, headroom=headroom)
             if session.dirty and page_offset == 0:
                 self._request(
                     session.http, "POST", "/ssb/classSearch/resetDataForm",
@@ -551,20 +607,41 @@ class BannerClient:
 
         raise AssertionError("unreachable")
 
-    def iter_subject_sections(
-        self, term_code: str, subject: str, page_size: int = 500
-    ) -> Iterator[SectionSnapshot]:
-        """Every section of one subject, paging until Banner's totalCount.
+    def iter_listing_pages(
+        self,
+        term_code: str,
+        subjects: Sequence[str],
+        course_number: Optional[str] = None,
+        page_size: int = BANNER_PAGE_SIZE,
+    ) -> Iterator[ListingPage]:
+        """Raw pages of one listing - several subjects, or one subject's course
+        number - paging until Banner's totalCount.
 
-        Raises BannerError if a page fails or the pages come up short, so a
-        caller never mistakes a partial listing for the whole subject.
+        Raises BannerError if a page fails, a page comes back empty before
+        totalCount, or a row belongs to a subject or course number that was
+        not asked for (stale search state). Whether the pages add up to a
+        complete listing - one session, one totalCount, every CRN once - is
+        the caller's call, because only the caller knows what it is about to
+        conclude from it.
         """
-        subject = subject.strip().upper()
+        wanted = tuple(dict.fromkeys(s.strip().upper() for s in subjects if s and s.strip()))
+        if not wanted:
+            raise ValueError("a listing needs at least one subject")
+        if course_number is not None and len(wanted) != 1:
+            raise ValueError("a course-number listing takes exactly one subject")
+        # A comma list is the only multi-subject form Banner honours; a
+        # repeated parameter answers a valid, empty listing.
+        criteria = {"txt_subject": ",".join(wanted)}
+        if course_number is not None:
+            criteria["txt_courseNumber"] = course_number
+        label = ",".join(wanted) + (f" {course_number}" if course_number else "")
+
         offset = 0
         total: Optional[int] = None
         while total is None or offset < total:
             payload = self._search(
-                term_code, {"txt_subject": subject}, page_offset=offset, page_size=page_size,
+                term_code, criteria, page_offset=offset, page_size=page_size,
+                headroom=LISTING_SESSION_HEADROOM_SECONDS if offset == 0 else 0.0,
             )
             rows = payload.get("data") or []
             total = payload["totalCount"]
@@ -572,26 +649,86 @@ class BannerClient:
                 if offset < total:
                     raise BannerError(
                         CheckStatus.PARSE_FAILED,
-                        f"{subject} listing stopped at {offset} of {total} sections",
+                        f"{label} listing stopped at {offset} of {total} sections",
+                    )
+                if offset == 0:
+                    # A valid session found nothing: an empty, complete listing.
+                    yield ListingPage(
+                        offset=0, total=total, rows=[],
+                        session_id=self._sessions[term_code].session_id,
                     )
                 break
             for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                subject = _unescape(row.get("subject")).upper()
+                number = _unescape(row.get("courseNumber")).upper()
+                wrong_subject = bool(subject) and subject not in wanted
+                wrong_number = course_number is not None and bool(number) and number != course_number
+                if wrong_subject or wrong_number:
+                    raise BannerError(
+                        CheckStatus.PARSE_FAILED,
+                        f"search for {label} returned {subject} {number} "
+                        f"(CRN {row_crn(row)}); search state is stale",
+                    )
+            yield ListingPage(
+                offset=offset, total=total, rows=rows,
+                session_id=self._sessions[term_code].session_id,
+            )
+            offset += len(rows)
+
+    def iter_subject_sections(
+        self, term_code: str, subject: str, page_size: int = BANNER_PAGE_SIZE
+    ) -> Iterator[SectionSnapshot]:
+        """Every section of one subject, strictly.
+
+        Raises BannerError if a page fails, a row does not parse, or the
+        pages do not add up to one consistent listing of totalCount distinct
+        sections, so a caller never mistakes a partial listing for the whole
+        subject.
+        """
+        subject = subject.strip().upper()
+        totals = set()
+        seen = set()
+        for page in self.iter_listing_pages(term_code, [subject], page_size=page_size):
+            totals.add(page.total)
+            for row in page.rows:
                 try:
                     section = parse_section(row)
                 except ValueError as exc:
                     raise BannerError(CheckStatus.PARSE_FAILED, f"{subject} row: {exc}") from exc
-                if section.subject != subject:
+                if section.crn in seen:
                     raise BannerError(
                         CheckStatus.PARSE_FAILED,
-                        f"search for {subject} returned a {section.subject} section "
-                        f"(CRN {section.crn}); search state is stale",
+                        f"{subject} listing repeated CRN {section.crn}; the listing shifted mid-paging",
                     )
+                seen.add(section.crn)
                 yield section
-            offset += len(rows)
+        if len(totals) > 1:
+            raise BannerError(
+                CheckStatus.PARSE_FAILED,
+                f"{subject} totalCount changed mid-paging ({sorted(totals)})",
+            )
 
     def fetch_subject_sections(self, term_code: str, subject: str) -> List[SectionSnapshot]:
         """`iter_subject_sections`, materialised. All or nothing."""
         return list(self.iter_subject_sections(term_code, subject))
+
+    def sibling(self) -> "BannerClient":
+        """A second client with the same configuration and its own sessions.
+
+        A Banner session holds one search at a time, so work that must not
+        disturb a listing in progress needs a session of its own.
+        """
+        return BannerClient(
+            base_url=self.base_url,
+            user_agent=self.user_agent,
+            throttle=self.throttle,
+            timeout=self.timeout,
+            proxy_url=self.proxy_url,
+            http_factory=self.http_factory,
+            clock=self.clock,
+        )
 
     def close(self) -> None:
         for term_code in list(self._sessions):
