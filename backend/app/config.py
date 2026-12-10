@@ -1,6 +1,5 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional, List
-from pydantic import field_validator
 
 
 DEFAULT_INVENTORY_SUBJECTS = [
@@ -46,26 +45,26 @@ class Settings(BaseSettings):
         "BoilerSnipe/1.0 (+https://boilersnipe.com/about; contact@boilersnipe.com)"
     )
 
+    # Purdue's public Banner 9 class search. Banner 8 (selfservice.mypurdue)
+    # was retired on 2026-10-10.
+    BANNER_BASE_URL: str = "https://apps.mypurdue.purdue.edu/StudentRegistrationSsb"
+
     # Scraper settings
     INVENTORY_CRON: str = "0 2 * * 0"  # Weekly on Sunday at 2 AM
 
-    # Sniper rate-limit resilience.
+    # Sniper pacing.
     #
-    # Purdue's limiter on selfservice.mypurdue.purdue.edu is a quota, not a
-    # rate: measured 2026-08-27, it allows ~90 requests per ~95-second sliding
-    # window and then serves a 519-byte HTTP 200 "too many requests" page.
-    # Request spacing did not matter; cumulative count did. The limiter is
-    # IP-keyed - a fresh container with a new session and no cookies inherited
-    # the worker's block - and it recovers in ~9-20 seconds once we go idle.
-    #
-    # ~90 per ~95s is a ceiling near 0.95 req/s. We converge on it with AIMD
-    # rather than hardcoding a delay, because the ceiling is undocumented, may
-    # differ per IP, and may change without notice.
-    SNIPER_PACER_START_RATE: float = 0.75
-    SNIPER_PACER_MIN_RATE: float = 0.30
-    SNIPER_PACER_MAX_RATE: float = 0.90
-    # Idle pause after a block, sized to the measured ~9-20s recovery.
-    SNIPER_PACER_RECOVERY_SECONDS: float = 12.0
+    # The Banner 9 host sits behind an F5 BIG-IP whose rate limit is not
+    # documented and has not been measured - and should not be measured with
+    # bursts. The pacer starts conservatively and converges with AIMD:
+    # multiplicative decrease on a block, additive increase after a clean run.
+    # Rates count every HTTP request; one seat check is a reset plus a search,
+    # so 0.5 req/s is roughly one check every four seconds.
+    SNIPER_PACER_START_RATE: float = 0.5
+    SNIPER_PACER_MIN_RATE: float = 0.2
+    SNIPER_PACER_MAX_RATE: float = 0.9
+    # Idle pause after a block, before the next request.
+    SNIPER_PACER_RECOVERY_SECONDS: float = 15.0
     # Multiplicative decrease on a block, additive increase after a clean run.
     SNIPER_PACER_DECREASE_FACTOR: float = 0.70
     SNIPER_PACER_INCREASE_STEP: float = 0.02
@@ -74,21 +73,44 @@ class Settings(BaseSettings):
     # How often the continuous worker reloads the tracked-course queue, so new
     # tracks are picked up without restarting the process.
     SNIPER_COURSE_REFRESH_SECONDS: int = 300
+    # How often, within a segment, the worker looks for brand-new tracks so
+    # their first check does not wait for the next queue reload.
+    SNIPER_NEW_TRACK_POLL_SECONDS: int = 20
     # How often delisted courses are rechecked so Purdue can restore them.
     SNIPER_DELISTED_RECHECK_SECONDS: int = 3600
-    # Consecutive "No detailed class info" reads before a section is treated as
-    # cancelled. Banner returns that page transiently, so one is not enough.
+    # Consecutive "no such section" reads before a section is treated as
+    # cancelled. One miss is not enough to tell a user their class is gone.
     SNIPER_SECTION_GONE_THRESHOLD: int = 3
 
     # Consecutive blocked/network failures before the worker stops walking the
-    # queue instead of firing hundreds more requests into an active block.
+    # queue instead of firing more requests into an active block.
     SNIPER_MAX_CONSECUTIVE_FAILURES: int = 5
-    # Ceiling for the exponential backoff applied after the breaker trips. With
-    # the pacer holding us under the quota, backoff is a safety net rather than
-    # the normal operating mode, so it is measured in seconds.
+    # Ceiling for the exponential backoff applied after the breaker trips.
     SNIPER_BACKOFF_MAX_SECONDS: float = 300.0
-    CURRENT_TERM_CODE: str = "202710"
-    CURRENT_TERM_NAME: str = "Fall 2026"
+    # Consecutive PARSE_FAILED results that mean Banner itself changed (as
+    # Banner 8 did on 2026-10-10), not one odd row. The worker then stops
+    # contacting Purdue and probes once per SNIPER_SYSTEMIC_BACKOFF_SECONDS.
+    SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES: int = 10
+    SNIPER_SYSTEMIC_BACKOFF_SECONDS: float = 900.0
+
+    # Term selection. Leave CURRENT_TERM_CODE empty to pick the term
+    # automatically from Banner (the newest open Fall or Spring term). Set
+    # it only to override that choice; CURRENT_TERM_NAME is then its label.
+    CURRENT_TERM_CODE: str = ""
+    CURRENT_TERM_NAME: str = ""
+    # Used only before the worker has ever resolved terms from Banner.
+    FALLBACK_TERM_CODE: str = "202720"
+    FALLBACK_TERM_NAME: str = "Spring 2027"
+    # How often the worker re-reads Banner's term list.
+    TERM_REFRESH_HOURS: float = 6.0
+
+    # Alerting. When set, the worker emails this address once when the sniper
+    # stops functioning and once when it recovers.
+    ALERT_EMAIL: Optional[str] = None
+    # Optional dead-man's switch (e.g. a healthchecks.io URL). The worker GETs
+    # it after every healthy segment, so a silent worker raises an alarm.
+    HEALTHCHECK_PING_URL: Optional[str] = None
+
     INVENTORY_SUBJECTS: str = ",".join(DEFAULT_INVENTORY_SUBJECTS)
     RUN_STARTUP_INVENTORY_ONCE: bool = True
     ENABLE_RECURRING_INVENTORY: bool = False
@@ -99,10 +121,7 @@ class Settings(BaseSettings):
     # Security - use "*" when behind a reverse proxy
     ALLOWED_HOSTS: str = "*"
 
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
 
     @property
     def inventory_subject_list(self) -> List[str]:

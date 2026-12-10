@@ -46,3 +46,4 @@ logs/
 # Chrome driver
 chromedriver
 chromedriver.exe
+.venv/

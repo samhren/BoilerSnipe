@@ -1,6 +1,5 @@
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import declarative_base, sessionmaker
 from .config import settings
 
 # Create database engine
@@ -33,5 +32,5 @@ def get_db():
 
 def init_db():
     """Initialize database tables"""
-    from . import models  # Import models to register them
+    from . import models  # noqa: F401 - registers the tables
     Base.metadata.create_all(bind=engine)

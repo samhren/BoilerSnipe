@@ -1,50 +1,102 @@
 """
-Background job scheduler for running workers
+Background worker: seat sniper, term resolution and inventory.
+
+- The seat sniper runs continuously in its own thread.
+- Terms are resolved from Banner on startup and every TERM_REFRESH_HOURS. When
+  the current term changes (including the very first resolution) the new
+  term's inventory is scraped automatically.
+- The weekly inventory cron is optional (ENABLE_RECURRING_INVENTORY).
 """
 
 import logging
 import sys
 import threading
+from datetime import datetime, timedelta
 from pathlib import Path
+
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
-from datetime import datetime
+from apscheduler.triggers.interval import IntervalTrigger
 
 # Add parent directory to path for imports
 sys.path.append(str(Path(__file__).parent.parent))
 
 from app.config import settings
-from app.database import init_db
+from app.database import SessionLocal, init_db
 from app.migrate import migrate
+from app.terms import get_term_state, persist_terms
 from .inventory_scraper import run_inventory_scraper
-from .sniper import run_sniper_forever
+from .purdue_banner import BannerClient, BannerError
+from .sniper import _pace, run_sniper_forever
 
 
-def job_inventory_scraper():
-    """Wrapper for inventory scraper job"""
-    print(f"\n{'='*60}")
-    print(f"INVENTORY SCRAPER JOB - {datetime.now()}")
-    print(f"{'='*60}\n")
+logger = logging.getLogger("workers.scheduler")
 
+
+def job_inventory_scraper() -> int:
+    """Scrape the inventory for the resolved current term."""
     try:
-        return run_inventory_scraper(
-            term_code=settings.CURRENT_TERM_CODE,
-            term_name=settings.CURRENT_TERM_NAME,
-            subjects=settings.inventory_subject_list
-        )
+        return run_inventory_scraper(subjects=settings.inventory_subject_list)
     except Exception as e:
-        print(f"Error in inventory scraper job: {str(e)}")
+        logger.exception("Error in inventory scraper job: %s", e)
         return 0
+
+
+def resolve_terms() -> bool:
+    """Re-read Banner's term list and persist it. Returns True if the current term changed.
+
+    If Banner is unreachable the persisted terms stand untouched.
+    """
+    db = SessionLocal()
+    try:
+        with BannerClient(throttle=_pace) as banner:
+            terms = banner.get_terms()
+        state, changed = persist_terms(db, terms)
+        logger.info(
+            "Terms resolved: current %s (%s), sniper checks %s.",
+            state.current_code, state.current_name, ", ".join(state.checked_term_codes),
+        )
+        return changed
+    except (BannerError, ValueError) as e:
+        state = get_term_state(db)
+        logger.error(
+            "Could not resolve terms from Banner (%s); keeping %s (%s, source %s).",
+            e, state.current_code, state.current_name, state.source,
+        )
+        return False
+    except Exception as e:
+        db.rollback()
+        logger.exception("Unexpected error resolving terms: %s", e)
+        return False
+    finally:
+        db.close()
+
+
+def job_refresh_terms() -> None:
+    """Periodic term refresh; scrapes the new term's inventory on a change."""
+    if resolve_terms():
+        logger.warning("Current term changed; scraping its inventory now.")
+        job_inventory_scraper()
+
+
+def job_startup_inventory(term_changed: bool) -> None:
+    """Startup inventory: always on a term change, else per RUN_STARTUP_INVENTORY_ONCE."""
+    if not term_changed and not settings.RUN_STARTUP_INVENTORY_ONCE:
+        logger.info("[STARTUP] Inventory scrape not needed (term unchanged, startup scrape disabled).")
+        return
+    reason = "the current term changed" if term_changed else "RUN_STARTUP_INVENTORY_ONCE is set"
+    logger.info("[STARTUP] Scraping inventory because %s.", reason)
+    count = job_inventory_scraper()
+    if count <= 0:
+        logger.warning("[STARTUP] Inventory scrape saved no courses; will retry on next worker start.")
 
 
 def start_seat_sniper(stop_event: threading.Event) -> threading.Thread:
     """Run the seat sniper as a continuous background walk.
 
-    The sniper is no longer a scheduled job. A full sweep of the tracked-course
-    queue takes as long as the pacer allows - roughly ten minutes at the
-    measured ceiling - which no fixed trigger interval can express without
-    either overlapping cycles or truncating the sweep. It runs in a thread so
-    the blocking scheduler can still own the inventory cron.
+    It runs in a thread so the blocking scheduler can own the term refresh
+    and inventory jobs. It starts before any startup inventory: tracked
+    courses already exist in the database, and the two share one pacer.
     """
     thread = threading.Thread(
         target=run_sniper_forever,
@@ -56,32 +108,12 @@ def start_seat_sniper(stop_event: threading.Event) -> threading.Thread:
     return thread
 
 
-def run_startup_scrape_once():
-    """Run one current-term inventory scrape during this worker startup."""
-    if not settings.RUN_STARTUP_INVENTORY_ONCE:
-        print("[STARTUP] One-time inventory scrape disabled.", flush=True)
-        return
-
-    print("\n[STARTUP] Preparing for initial update scrape...", flush=True)
-    try:
-        print(f"[STARTUP] Starting one-time inventory update for {settings.CURRENT_TERM_NAME}...", flush=True)
-        scraped_count = job_inventory_scraper()
-        if scraped_count <= 0:
-            print("[STARTUP] Inventory scrape returned no courses; will retry on next worker start.", flush=True)
-            return
-
-        print(f"[STARTUP] Initial update completed successfully. Scraped {scraped_count} course sections.", flush=True)
-    except Exception as e:
-        print(f"Warning: Startup scrape failed: {e}", flush=True)
-
-
 def configure_logging():
     """Send worker logs to stdout.
 
     The sniper reports blocks, breaker trips and dead cycles through the
     `logging` module. Without this the root logger defaults to WARNING with no
-    handler, and those lines would be exactly as invisible as the bare
-    "Failed to check seats" prints they replaced.
+    handler, and those lines would be invisible.
     """
     logging.basicConfig(
         level=logging.INFO,
@@ -92,50 +124,65 @@ def configure_logging():
 
 
 def start_scheduler():
-    """Start the background job scheduler"""
+    """Start the background worker."""
     configure_logging()
     init_db()
     migrate()
 
-    scheduler = BlockingScheduler()
+    term_changed = resolve_terms()
 
+    scheduler = BlockingScheduler()
+    scheduler.add_job(
+        job_refresh_terms,
+        trigger=IntervalTrigger(hours=max(0.25, settings.TERM_REFRESH_HOURS)),
+        id="refresh_terms",
+        name="Refresh terms",
+        max_instances=1,
+        coalesce=True,
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        job_startup_inventory,
+        kwargs={"term_changed": term_changed},
+        trigger="date",
+        run_date=datetime.now() + timedelta(seconds=5),
+        id="startup_inventory",
+        name="Startup inventory",
+        replace_existing=True,
+    )
     if settings.ENABLE_RECURRING_INVENTORY:
         scheduler.add_job(
             job_inventory_scraper,
             trigger=CronTrigger.from_crontab(settings.INVENTORY_CRON),
             id='inventory_scraper',
             name='Inventory Scraper',
+            max_instances=1,
+            coalesce=True,
             replace_existing=True
         )
 
-    print("="*60)
-    print("BOILERSNIPE - BACKGROUND SCHEDULER")
-    print("="*60)
-    print(f"\nScheduled Jobs:")
-    print(f"  1. Startup Inventory Scraper: {'Enabled' if settings.RUN_STARTUP_INVENTORY_ONCE else 'Disabled'}")
-    print(f"  2. Recurring Inventory Scraper: {settings.INVENTORY_CRON if settings.ENABLE_RECURRING_INVENTORY else 'Disabled'}")
-    print(f"  3. Seat Sniper: Continuous, paced at {settings.SNIPER_PACER_START_RATE} req/s "
-          f"(adaptive {settings.SNIPER_PACER_MIN_RATE}-{settings.SNIPER_PACER_MAX_RATE}), "
-          f"queue refresh every {settings.SNIPER_COURSE_REFRESH_SECONDS}s")
-    print(f"\nScheduler started at {datetime.now()}")
+    logger.info(
+        "BoilerSnipe worker starting. Term refresh every %sh; recurring inventory %s; "
+        "seat sniper continuous at %s req/s (adaptive %s-%s), queue refresh every %ss; "
+        "alerts %s; healthcheck ping %s.",
+        settings.TERM_REFRESH_HOURS,
+        settings.INVENTORY_CRON if settings.ENABLE_RECURRING_INVENTORY else "disabled",
+        settings.SNIPER_PACER_START_RATE, settings.SNIPER_PACER_MIN_RATE,
+        settings.SNIPER_PACER_MAX_RATE, settings.SNIPER_COURSE_REFRESH_SECONDS,
+        "to " + settings.ALERT_EMAIL if settings.ALERT_EMAIL else "disabled",
+        "enabled" if settings.HEALTHCHECK_PING_URL else "disabled",
+    )
 
-    run_startup_scrape_once()
-
-    print("="*60)
-    print("\nPress Ctrl+C to stop\n")
-
-    # Started after the startup scrape so the sniper walks a populated
-    # inventory rather than racing it.
     sniper_stop = threading.Event()
     start_seat_sniper(sniper_stop)
 
     try:
         scheduler.start()
     except (KeyboardInterrupt, SystemExit):
-        print("\n\nShutting down scheduler...")
+        logger.info("Shutting down worker...")
         sniper_stop.set()
         scheduler.shutdown()
-        print("Scheduler stopped.")
+        logger.info("Worker stopped.")
 
 
 if __name__ == "__main__":

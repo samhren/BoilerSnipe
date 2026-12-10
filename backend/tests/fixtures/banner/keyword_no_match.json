@@ -1,0 +1,102 @@
+{
+ "success": true,
+ "totalCount": 0,
+ "data": [],
+ "pageOffset": 0,
+ "pageMaxSize": 5,
+ "sectionsFetchedCount": 0,
+ "pathMode": "search",
+ "searchResultsConfigs": [
+  {
+   "config": "courseTitle",
+   "display": "Title",
+   "title": "Title",
+   "required": true,
+   "width": "9%"
+  },
+  {
+   "config": "subjectDescription",
+   "display": "Subject Description",
+   "title": "Subject Description",
+   "required": false,
+   "width": "5%"
+  },
+  {
+   "config": "courseNumber",
+   "display": "Course Number",
+   "title": "Course Number",
+   "required": false,
+   "width": "3%"
+  },
+  {
+   "config": "sequenceNumber",
+   "display": "Section",
+   "title": "Section",
+   "required": false,
+   "width": "3%"
+  },
+  {
+   "config": "creditHours",
+   "display": "Hours",
+   "title": "Hours",
+   "required": false,
+   "width": "3%"
+  },
+  {
+   "config": "courseReferenceNumber",
+   "display": "CRN",
+   "title": "CRN",
+   "required": false,
+   "width": "3%"
+  },
+  {
+   "config": "term",
+   "display": "Term",
+   "title": "Term",
+   "required": false,
+   "width": "3%"
+  },
+  {
+   "config": "instructor",
+   "display": "Instructor",
+   "title": "Instructor",
+   "required": false,
+   "width": "8%"
+  },
+  {
+   "config": "meetingTime",
+   "display": "Meeting Times",
+   "title": "Meeting Times",
+   "required": false,
+   "width": "15%"
+  },
+  {
+   "config": "campus",
+   "display": "Campus",
+   "title": "Campus",
+   "required": false,
+   "width": "3%"
+  },
+  {
+   "config": "status",
+   "display": "Status",
+   "title": "Status",
+   "required": false,
+   "width": "6%"
+  },
+  {
+   "config": "scheduleType",
+   "display": "Schedule Type",
+   "title": "Schedule Type",
+   "required": false,
+   "width": "5%"
+  },
+  {
+   "config": "attribute",
+   "display": "Attribute",
+   "title": "Attribute",
+   "required": false,
+   "width": "14%"
+  }
+ ]
+}

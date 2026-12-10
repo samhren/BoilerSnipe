@@ -22,7 +22,7 @@ BoilerSnipe is a full-stack web application that monitors Purdue University cour
 ### Backend
 - **Framework**: [FastAPI](https://fastapi.tiangolo.com/) (Python 3.10)
 - **Database**: PostgreSQL (Production) / SQLite (Dev)
-- **Scraping**: Selenium & Chromium (for daily inventory), `requests` (for fast seat checking)
+- **Purdue data**: Purdue's public Banner 9 class search (JSON over `requests`) for both the inventory and seat checks
 - **Scheduling**: APScheduler (Background workers)
 - **Notifications**: [Resend](https://resend.com/) (Email)
 - **Auth**: Google OAuth & JWT
@@ -40,7 +40,6 @@ BoilerSnipe is a full-stack web application that monitors Purdue University cour
 ### Prerequisites
 - Node.js 18+
 - Python 3.10+
-- Chrome & ChromeDriver (for local scraping)
 - PostgreSQL (optional, defaults to SQLite locally)
 
 ### 1. Backend Setup
@@ -184,8 +183,8 @@ This project is optimized for deployment on [Railway](https://railway.app/).
    - `RUN_STARTUP_INVENTORY_ONCE`: `true`
    - `ENABLE_RECURRING_INVENTORY`: `true`
 
-This service runs `workers/scheduler.py` (the inventory scraper and seat sniper) rather than the API.
-Keeping it separate means a long Selenium scrape cannot block API requests.
+This service runs `workers/scheduler.py` (term resolution, the inventory scraper and the seat sniper) rather than the API.
+Keeping it separate means a long inventory run cannot block API requests, and the API never calls Purdue itself.
 
 ### 4. Frontend Service
 1. Create a new service from your GitHub repository.
@@ -220,17 +219,24 @@ It is what gets appended to the CORS allowlist in `app/main.py`, and omitting it
 | `GOOGLE_CLIENT_ID` | OAuth Client ID, used as the expected audience when validating Google ID tokens. Must match `VITE_GOOGLE_CLIENT_ID`. If unset, `/api/auth/google` fails closed with a 401. | Yes |
 | `FRONTEND_URL` | Public frontend origin, appended to the CORS allowlist | Yes (Prod) |
 | `ALLOWED_HOSTS` | Trusted Host allowlist, use `*` when behind a reverse proxy | No |
-| `SNIPER_PACER_START_RATE` | Requests per second the seat checker starts at (default: `0.75`) | No |
-| `SNIPER_PACER_MIN_RATE` | Floor the adaptive pacer will not back off below (default: `0.30`) | No |
-| `SNIPER_PACER_MAX_RATE` | Ceiling the adaptive pacer will not climb above (default: `0.90`) | No |
-| `SNIPER_PACER_RECOVERY_SECONDS` | Idle pause after Purdue throttles us (default: `12.0`) | No |
+| `ALERT_EMAIL` | Admin address that gets one email when the sniper stops functioning and one when it recovers. Unset disables alerts. | Recommended (Prod) |
+| `HEALTHCHECK_PING_URL` | Dead-man's switch URL (e.g. healthchecks.io), pinged after every healthy sniper segment | No |
+| `BANNER_BASE_URL` | Purdue Banner 9 class search base URL (default: `https://apps.mypurdue.purdue.edu/StudentRegistrationSsb`) | No |
+| `SNIPER_PACER_START_RATE` | Requests per second the worker starts at; a seat check is two requests (default: `0.5`) | No |
+| `SNIPER_PACER_MIN_RATE` | Floor the adaptive pacer will not back off below (default: `0.2`) | No |
+| `SNIPER_PACER_MAX_RATE` | Ceiling the adaptive pacer will not climb above (default: `0.9`) | No |
+| `SNIPER_PACER_RECOVERY_SECONDS` | Idle pause after Purdue throttles us (default: `15.0`) | No |
 | `SNIPER_COURSE_REFRESH_SECONDS` | How often the worker reloads the tracked-course queue (default: `300`) | No |
-| `SNIPER_SECTION_GONE_THRESHOLD` | Consecutive "No detailed class info" reads before a section is treated as cancelled (default: `3`) | No |
+| `SNIPER_NEW_TRACK_POLL_SECONDS` | How often a running segment looks for brand-new tracks (default: `20`) | No |
+| `SNIPER_SECTION_GONE_THRESHOLD` | Consecutive "no such section" reads before a section is treated as cancelled (default: `3`) | No |
 | `SNIPER_DELISTED_RECHECK_SECONDS` | How often cancelled sections are rechecked for relisting (default: `3600`) | No |
 | `SNIPER_BACKOFF_MAX_SECONDS` | Ceiling for the circuit breaker's exponential backoff (default: `300`) | No |
+| `SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES` | Unparseable Banner responses in a row before the worker stops contacting Purdue (default: `10`) | No |
+| `SNIPER_SYSTEMIC_BACKOFF_SECONDS` | Pause, and probe interval, after that (default: `900`) | No |
 | `INVENTORY_CRON` | Cron schedule for full course scrape (default: `0 2 * * 0`, weekly Sunday at 2 AM) | No |
-| `CURRENT_TERM_CODE` | Default Purdue term code to scrape and search | No |
-| `CURRENT_TERM_NAME` | Display name for the default term | No |
+| `CURRENT_TERM_CODE` | Leave empty: the worker picks the newest open Fall or Spring term from Banner. Set only to override. | No |
+| `CURRENT_TERM_NAME` | Display name for an overridden term | No |
+| `TERM_REFRESH_HOURS` | How often the worker re-reads Banner's term list (default: `6`) | No |
 | `INVENTORY_SUBJECTS` | Comma-separated subject list for inventory scraping | No |
 | `RUN_STARTUP_INVENTORY_ONCE` | Run current-term inventory once on each worker start (default: `true`) | No |
 | `ENABLE_RECURRING_INVENTORY` | Keep inventory on cron after startup scrape (default: `false`) | No |
@@ -258,17 +264,23 @@ It is what gets appended to the CORS allowlist in `app/main.py`, and omitting it
 
 ## 🏗️ Architecture
 
-The system operates in two phases to minimize load on Purdue's servers:
+All Purdue data comes from the public Banner 9 class search, through one paced client (`backend/workers/purdue_banner.py`).
+The background worker does three things to keep load on Purdue's servers low:
 
-1.  **Inventory Collection (Daily)**: 
-    - Runs once a day (default 2 AM).
-    - Uses **Selenium** to browse Purdue's course catalog.
-    - Updates local database with *all* available courses/CRNs.
+1.  **Term resolution**:
+    - On startup and every six hours, reads Purdue's term list.
+    - The current term is the newest Fall or Spring term not marked "View Only"; it is stored in the database so the API agrees with the worker.
+    - When it changes, the new term's inventory is scraped automatically.
 
-2.  **Seat Sniper (Interval)**:
-    - Runs frequently (e.g., every 5 mins).
-    - Uses lightweight HTTP **Requests** to check seat counts *only* for courses that users are actively tracking.
+2.  **Inventory Collection**:
+    - Pages through each subject's sections (up to 500 per request) for the current term.
+    - Updates the local database with every section, its schedule, and its seat counts.
+
+3.  **Seat Sniper (Continuous)**:
+    - Walks the courses users are actively tracking, in every open Fall or Spring term, one CRN per check.
+    - Never-checked courses go first; a track's first reading is a baseline, never an alert.
     - Triggers notifications immediately upon status change.
+    - Writes a heartbeat every segment. `GET /api/health/sniper` returns 503 when the sniper is not functioning, and `ALERT_EMAIL` is emailed once per incident.
 
 ---
 

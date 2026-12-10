@@ -1,10 +1,24 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { termAPI } from '../services/api';
 
 
 const Home = () => {
   const { user } = useAuth();
+  const [termName, setTermName] = useState('');
 
+  useEffect(() => {
+    let cancelled = false;
+    termAPI.getCurrent()
+      .then((response) => {
+        if (!cancelled) setTermName(response.data?.name || '');
+      })
+      .catch((err) => console.error('Failed to load current term:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
 
   return (
@@ -19,9 +33,13 @@ const Home = () => {
             <p className="text-lg sm:text-xl text-slate-300 mb-8">
               Get notified instantly when seats open up in your Purdue courses
             </p>
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-sm font-medium text-amber-200 mb-8">
+            {/* Kept in the layout while loading so the buttons below do not jump. */}
+            <div
+              className={`inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-sm font-medium text-amber-200 mb-8 ${termName ? '' : 'invisible'}`}
+              aria-hidden={!termName}
+            >
               <span className="h-2 w-2 rounded-full bg-amber-400" />
-              Updated for Fall 2026 courses
+              Updated for {termName || 'this term\'s'} courses
             </div>
 
             {user ? (
@@ -87,7 +105,7 @@ const Home = () => {
             </div>
             <h3 className="font-semibold text-slate-800 mb-2">Track Availability</h3>
             <p className="text-slate-500 text-sm">
-              We check seat availability every 5 minutes automatically
+              We keep checking the courses you track, around the clock
             </p>
           </div>
 

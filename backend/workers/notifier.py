@@ -2,7 +2,6 @@
 Email notification service using Resend
 """
 
-import os
 import sys
 import time
 import threading

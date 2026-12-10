@@ -3,38 +3,41 @@ Seat Sniper
 Lightweight seat checker that walks a rotating queue of tracked CRNs
 continuously, pacing itself against Purdue's rate limiter.
 
+Data source
+-----------
+Seat counts come from Purdue's public Banner 9 class search through
+`workers.purdue_banner.BannerClient`. The Banner 8 detail page this worker
+used to scrape was retired on 2026-10-10, after which every check failed
+with PARSE_FAILED for two months without anyone being told. Two guards exist
+because of that: a run of PARSE_FAILED results now stops the worker
+contacting Purdue (it probes occasionally instead), and the worker writes a
+heartbeat and emails an admin when it stops functioning.
+
 Rate limiting
 -------------
-Purdue's limiter on selfservice.mypurdue.purdue.edu is a *quota*, not a rate:
-measured 2026-08-27 it allows ~90 requests per ~95-second sliding window and
-then serves a 519-byte HTTP 200 "too many requests" page. Three independent
-measurements blocked at exactly 90 successes regardless of spacing, so what
-matters is cumulative count, not delay between requests. The limiter is
-IP-keyed - a fresh container with a new `requests.Session` and no cookies
-inherited the worker's block - so rotating sessions or cookies buys nothing.
-Recovery once we go idle is ~9-20 seconds.
-
-That ceiling sits near 0.95 req/s. Rather than hardcode a delay against an
-undocumented limit that may differ per IP and may change, `AdaptivePacer`
-converges on it with AIMD: multiplicative decrease on a block, additive
-increase after a clean run.
+The Banner 9 host sits behind an F5 BIG-IP whose limiter is undocumented and
+deliberately unmeasured - probing it with bursts is exactly the behaviour it
+exists to punish. Rather than hardcode a delay, `AdaptivePacer` starts at a
+conservative rate and converges with AIMD: multiplicative decrease on a block,
+additive increase after a clean run. Every HTTP request, not every check,
+goes through the pacer, so its rate is the true request rate.
 
 Scheduling
 ----------
 There is no "cycle that must complete". A single long-lived loop walks the
 tracked-course queue indefinitely, issuing each check as the pacer releases a
 token, reloading the queue every few minutes so new tracks are picked up
-without a restart. The previous model - an APScheduler job every N minutes
-that tried to sweep everything, truncated by a per-cycle request budget - could
-not express a sweep that legitimately takes longer than the trigger interval.
+without a restart. Courses that have never been checked go to the front of the
+queue, and the walk polls for brand-new tracks between reloads, so a fresh
+track gets its first reading within seconds without the API process ever
+calling Purdue directly.
 
 Cancelled sections
 ------------------
-A cancelled or removed CRN answers with a ~7 KB page reading "No detailed class
-info" instead of the usual 13-16 KB page with a Registration Availability
-table. That is indistinguishable from a parser bug unless we look for it, so
-`SECTION_GONE` is its own status and a section is delisted only after several
-consecutive such reads.
+A valid Banner search session that finds no such CRN is `SECTION_GONE`. That
+is distinct from a lost session (which Banner also answers with zero rows, but
+`pathMode: null`) and from a parse failure, and a section is delisted only
+after several consecutive such reads.
 """
 
 import logging
@@ -43,41 +46,32 @@ import statistics
 import sys
 import threading
 import time
-import requests
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from enum import Enum
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
-from bs4 import BeautifulSoup
 
 # Add parent directory to path for imports
 sys.path.append(str(Path(__file__).parent.parent))
 
 from app.database import SessionLocal
-from app.models import Course, Track, User, NotificationLog
+from app.models import Course, Track, NotificationLog
 from app.config import settings
+from app.health import write_heartbeat
+from app.terms import get_term_state
+from app.timeutil import seconds_since as _seconds_since, utcnow
+from workers.purdue_banner import BannerClient, CheckStatus, SectionSnapshot
 
 
 logger = logging.getLogger(__name__)
 
+__all__ = ["CheckStatus", "SeatCheckResult", "SeatSniper", "AdaptivePacer", "runtime_state"]
 
-class CheckStatus(str, Enum):
-    """Outcome of a single seat check.
-
-    These are deliberately distinct: a PARSE_FAILED on a genuine course page is
-    a bug in our parser, BLOCKED means Purdue is throttling us, and
-    SECTION_GONE means the section no longer exists. Collapsing them into
-    `None` is what made the 2026-08-25 outage silent for 24 hours, and
-    collapsing SECTION_GONE into PARSE_FAILED is what kept four cancelled
-    sections silently unwatched for up to 21 days.
-    """
-
-    OK = "ok"
-    BLOCKED = "blocked"
-    NETWORK_ERROR = "network_error"
-    PARSE_FAILED = "parse_failed"
-    SECTION_GONE = "section_gone"
+# A track whose last reading is older than this treats its next reading as a
+# fresh baseline instead of a transition. After a long outage (the sniper was
+# dead from 2026-10-10 to the Banner 9 migration) "0 seats two months ago, 3
+# seats now" is not news, and alerting on it would spam every tracker at once.
+TRACK_BASELINE_STALE_SECONDS = 24 * 60 * 60
 
 
 @dataclass
@@ -87,6 +81,7 @@ class SeatCheckResult:
     status: CheckStatus
     data: Optional[Dict] = None
     detail: str = ""
+    section: Optional[SectionSnapshot] = None
 
     @property
     def ok(self) -> bool:
@@ -96,8 +91,8 @@ class SeatCheckResult:
     def is_rate_limit_signal(self) -> bool:
         """Whether this outcome should count toward tripping the breaker.
 
-        Read timeouts and dropped connections are how Purdue's throttle
-        manifests once it stops answering politely, so they count too.
+        Read timeouts and dropped connections are how a throttle tends to
+        manifest once it stops answering politely, so they count too.
         """
         return self.status in (CheckStatus.BLOCKED, CheckStatus.NETWORK_ERROR)
 
@@ -119,6 +114,7 @@ class SegmentSummary:
     sections_delisted: int = 0
     sections_relisted: int = 0
     breaker_tripped: bool = False
+    systemic_failure: bool = False
     waited_for_backoff_seconds: float = 0.0
     status_counts: Dict[CheckStatus, int] = field(default_factory=dict)
 
@@ -133,39 +129,29 @@ class SegmentSummary:
             return None
         return max(failures.items(), key=lambda kv: kv[1])[0]
 
+    def as_dict(self) -> Dict:
+        return {
+            "total_courses": self.total_courses,
+            "attempted": self.attempted,
+            "checked": self.checked,
+            "notifications_sent": self.notifications_sent,
+            "sections_delisted": self.sections_delisted,
+            "sections_relisted": self.sections_relisted,
+            "breaker_tripped": self.breaker_tripped,
+            "systemic_failure": self.systemic_failure,
+            "status_counts": {s.value: n for s, n in self.status_counts.items()},
+        }
 
-# --- Page sniffing --------------------------------------------------------
-#
-# The observed block page is ~519 bytes and reads:
-#   "We are sorry, but the site has received too many requests. Please try
-#    again later."
-# A real course detail page is ~12-16 KB, so a generous length ceiling keeps
-# this from ever misfiring on a legitimate page that happens to contain the
-# phrase.
-BLOCK_PAGE_MARKERS = (
-    "too many requests",
-    "received too many requests",
-)
-BLOCK_PAGE_MAX_BYTES = 4096
-BLOCKED_STATUS_CODES = (429, 503)
-
-# A cancelled/removed CRN returns a 7,085-byte page whose body reads
-#   <SPAN class="errortext">No detailed class information found</SPAN>
-# where the Registration Availability table would otherwise be. Verified
-# 2026-08-27 against CRNs 24805, 12076, 31469 and 14330, with CRN 21464 as a
-# working control returning 15,652 bytes with the table present. The marker is
-# the stable prefix, so a reworded suffix still matches.
-SECTION_GONE_MARKERS = (
-    "no detailed class info",
-)
 
 # --- Backoff --------------------------------------------------------------
 #
-# With the pacer holding us under the quota, backoff is a genuine safety net
-# rather than the normal operating mode. The old 5-minute base was ~30x the
-# measured ~9-20s recovery and cost roughly two thirds of available throughput.
+# With the pacer holding us under the limit, backoff is a genuine safety net
+# rather than the normal operating mode, so it starts in seconds.
 BACKOFF_BASE_SECONDS = 15.0
 BACKOFF_JITTER = 0.2  # +/- 20%
+# Longest single sleep while waiting out a backoff, so the heartbeat keeps
+# being written and the worker never looks dead just for being patient.
+BACKOFF_HEARTBEAT_INTERVAL_SECONDS = 60.0
 
 # Refilling the bucket multiplies a duration by a rate, so the token count
 # lands a few ULPs short of a whole token: waiting 1/0.3 seconds at 0.3 req/s
@@ -182,8 +168,9 @@ class AdaptivePacer:
 
     Capacity is a single token and the bucket starts empty, so a process
     restart can never burst: the first request waits a full interval. On a
-    block the rate is cut multiplicatively and the pacer idles for the measured
-    recovery window; after a clean run of successes it creeps back up.
+    block the rate is cut multiplicatively and the pacer idles for the
+    configured recovery window; after a clean run of successes it creeps back
+    up.
 
     `clock` and `sleeper` are injectable so tests can drive it on a virtual
     clock instead of waiting in real time.
@@ -335,6 +322,8 @@ class _SniperRuntimeState:
         self.sweep_checks: int = 0
         self.last_sweep_seconds: Optional[float] = None
         self.delisted_recheck_at: Optional[float] = None
+        self.consecutive_parse_failures: int = 0
+        self.systemic_failure: bool = False
 
     def backoff_remaining_seconds(self, now: Optional[datetime] = None) -> float:
         """Seconds left on an active backoff, or 0.0 if none is in force."""
@@ -362,13 +351,44 @@ class _SniperRuntimeState:
 
     def record_success(self, now: Optional[datetime] = None) -> bool:
         """Clear backoff after a successful check. Returns True if it cleared one."""
-        now = now or datetime.now()
         with self._lock:
             was_backing_off = self.backoff_level > 0 or self.backoff_until is not None
             self.backoff_level = 0
             self.backoff_until = None
-            self.last_success_at = now
+            self.last_success_at = datetime.now(timezone.utc)
             return was_backing_off
+
+    def note_valid_response(self) -> None:
+        """Banner answered with something we understood; parsing works."""
+        with self._lock:
+            self.consecutive_parse_failures = 0
+            self.systemic_failure = False
+
+    def note_parse_failure(self) -> bool:
+        """Count one PARSE_FAILED. Returns True when the systemic guard trips.
+
+        After a trip the count sits one below the threshold, so while Banner
+        stays broken each probe that fails re-trips immediately instead of
+        letting another full run of requests through.
+        """
+        threshold = max(1, settings.SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES)
+        with self._lock:
+            self.consecutive_parse_failures += 1
+            if self.consecutive_parse_failures < threshold:
+                return False
+            self.consecutive_parse_failures = threshold - 1
+            self.systemic_failure = True
+            return True
+
+    def trip_systemic_backoff(self, now: Optional[datetime] = None) -> float:
+        """Stop contacting Purdue for the systemic-failure window."""
+        now = now or datetime.now()
+        delay = max(0.0, settings.SNIPER_SYSTEMIC_BACKOFF_SECONDS)
+        with self._lock:
+            until = now + timedelta(seconds=delay)
+            if self.backoff_until is None or until > self.backoff_until:
+                self.backoff_until = until
+            return delay
 
     def advance_rotation(self, by: int, total: int) -> None:
         """Move the queue cursor so the same tail is not starved forever."""
@@ -424,54 +444,45 @@ class _SniperRuntimeState:
             self.sweep_checks = 0
             self.last_sweep_seconds = None
             self.delisted_recheck_at = None
+            self.consecutive_parse_failures = 0
+            self.systemic_failure = False
 
 
 runtime_state = _SniperRuntimeState()
 
 
-def looks_like_block_page(body: str) -> bool:
-    """Whether a 200 response body is really Purdue's rate-limit notice."""
-    if not body:
-        return False
-    if len(body.encode("utf-8", errors="ignore")) > BLOCK_PAGE_MAX_BYTES:
-        return False
-    lowered = body.lower()
-    return any(marker in lowered for marker in BLOCK_PAGE_MARKERS)
+def _pace() -> None:
+    """BannerClient throttle hook: every HTTP request takes one pacer token.
 
-
-def looks_like_missing_section(body: str) -> bool:
-    """Whether a 200 response body is Purdue's "section does not exist" page."""
-    if not body:
-        return False
-    lowered = body.lower()
-    return any(marker in lowered for marker in SECTION_GONE_MARKERS)
+    The pacer is looked up at call time so a reset (or a test) that swaps it
+    takes effect immediately.
+    """
+    runtime_state.pacer.acquire()
 
 
 class SeatSniper:
     """Checks seat availability for tracked courses"""
 
-    DETAIL_URL_TEMPLATE = (
-        "https://selfservice.mypurdue.purdue.edu/prod/"
-        "bwckschd.p_disp_detail_sched?term_in={term_code}&crn_in={crn}"
-    )
-
-    def __init__(self, use_proxy: bool = False):
+    def __init__(self, use_proxy: bool = False, banner: Optional[BannerClient] = None):
         """Initialize the sniper"""
         self.db = SessionLocal()
-        self.use_proxy = use_proxy
-        self.session = requests.Session()
-        self.session.headers.update({
-            'User-Agent': settings.USER_AGENT
-        })
+        self.banner = banner or BannerClient(
+            throttle=_pace,
+            proxy_url=settings.PROXY_URL if use_proxy else None,
+        )
+        self._term_codes: Optional[List[str]] = None
 
-        # Setup proxy if configured
-        if use_proxy and settings.PROXY_URL:
-            self.session.proxies = {
-                'http': settings.PROXY_URL,
-                'https': settings.PROXY_URL
-            }
+    # --- Banner -----------------------------------------------------------
 
-    # --- HTTP -------------------------------------------------------------
+    def checked_term_codes(self) -> List[str]:
+        """Open terms whose active tracks this sniper walks.
+
+        Read once per SeatSniper, which the continuous loop rebuilds every
+        segment, so a re-resolved term list is picked up within minutes.
+        """
+        if self._term_codes is None:
+            self._term_codes = get_term_state(self.db).checked_term_codes
+        return self._term_codes
 
     def check_seat_availability(self, crn: str, term_code: str) -> SeatCheckResult:
         """
@@ -479,123 +490,16 @@ class SeatSniper:
 
         Returns:
             SeatCheckResult whose status distinguishes a successful read from a
-            throttle, a network failure, a cancelled section, and a page we
+            throttle, a network failure, a cancelled section, and a response we
             could not parse.
         """
-        url = self.DETAIL_URL_TEMPLATE.format(term_code=term_code, crn=crn)
+        result = self.banner.get_section(term_code, crn)
+        if not result.ok:
+            return SeatCheckResult(result.status, detail=result.detail)
 
-        try:
-            response = self.session.get(url, timeout=10)
-
-            if response.status_code in BLOCKED_STATUS_CODES:
-                return SeatCheckResult(
-                    CheckStatus.BLOCKED,
-                    detail=f"HTTP {response.status_code} from Purdue",
-                )
-
-            response.raise_for_status()
-
-            # Purdue serves its rate-limit notice as a 200, so raise_for_status
-            # above will never catch it. Sniff the body before parsing.
-            if looks_like_block_page(response.text):
-                return SeatCheckResult(
-                    CheckStatus.BLOCKED,
-                    detail="HTTP 200 rate-limit notice page",
-                )
-
-            # A cancelled section also answers 200, with a short page carrying
-            # no availability table. Check before parsing so it never lands in
-            # PARSE_FAILED and hides a genuine parser bug.
-            if looks_like_missing_section(response.text):
-                return SeatCheckResult(
-                    CheckStatus.SECTION_GONE,
-                    detail="HTTP 200 'No detailed class info' page",
-                )
-
-            soup = BeautifulSoup(response.text, 'html.parser')
-            seat_data = self._parse_seat_info(soup)
-
-            if seat_data:
-                seat_data['last_checked'] = datetime.now()
-                return SeatCheckResult(CheckStatus.OK, data=seat_data)
-
-            return SeatCheckResult(
-                CheckStatus.PARSE_FAILED,
-                detail="no Registration Availability table on a non-block page",
-            )
-
-        except requests.HTTPError as e:
-            status_code = e.response.status_code if e.response is not None else None
-            if status_code in BLOCKED_STATUS_CODES:
-                return SeatCheckResult(
-                    CheckStatus.BLOCKED, detail=f"HTTP {status_code} from Purdue"
-                )
-            return SeatCheckResult(CheckStatus.NETWORK_ERROR, detail=str(e))
-
-        except requests.RequestException as e:
-            # Read timeouts and RemoteDisconnected land here. During the
-            # 2026-08-25 incident these ran in the hundreds per cycle - they are
-            # the throttle escalating, not unrelated flakiness.
-            return SeatCheckResult(CheckStatus.NETWORK_ERROR, detail=str(e))
-
-    def _parse_seat_info(self, soup: BeautifulSoup) -> Optional[Dict]:
-        """
-        Parse seat information from the course detail page.
-
-        The page has a table with header "Registration Availability"
-        with columns: Capacity | Actual | Remaining. Cross-listed courses can
-        also include a "Cross List Seats" row, which is the aggregate cap across
-        linked CRNs. The effective availability is the most restrictive row.
-        """
-        try:
-            # Find all tables
-            tables = soup.find_all('table', class_='datadisplaytable')
-
-            for table in tables:
-                # Look for "Registration Availability" header
-                caption = table.find('caption', class_='captiontext')
-                if caption and 'Registration Availability' in caption.get_text():
-                    # Found the right table, now parse the seat row
-                    rows = table.find_all('tr')
-                    seats_data = None
-                    cross_list_data = None
-
-                    for row in rows:
-                        th = row.find('th')
-                        if not th:
-                            continue
-
-                        label = " ".join(th.get_text().split())
-                        if label not in ('Seats', 'Cross List Seats'):
-                            continue
-
-                        cells = row.find_all('td')
-                        if len(cells) < 3:
-                            continue
-
-                        row_data = {
-                            'seats_capacity': int(cells[0].get_text().strip()),
-                            'seats_available': int(cells[1].get_text().strip()),
-                            'seats_remaining': max(0, int(cells[2].get_text().strip())),
-                        }
-
-                        if label == 'Seats':
-                            seats_data = row_data
-                        elif label == 'Cross List Seats':
-                            cross_list_data = row_data
-
-                    if seats_data and cross_list_data:
-                        if cross_list_data['seats_remaining'] < seats_data['seats_remaining']:
-                            return cross_list_data
-                        return seats_data
-
-                    if seats_data:
-                        return seats_data
-
-        except Exception as e:
-            logger.exception("Error parsing seat info: %s", e)
-
-        return None
+        data = result.section.seat_data()
+        data["last_checked"] = utcnow()
+        return SeatCheckResult(CheckStatus.OK, data=data, section=result.section)
 
     # --- Persistence ------------------------------------------------------
 
@@ -603,7 +507,7 @@ class SeatSniper:
         """Update course seat information in database"""
         try:
             course.seats_capacity = seat_data['seats_capacity']
-            course.seats_available = seat_data['seats_available']
+            course.seats_enrolled = seat_data['seats_enrolled']
             course.seats_remaining = seat_data['seats_remaining']
             course.last_checked = seat_data['last_checked']
 
@@ -614,7 +518,7 @@ class SeatSniper:
             self.db.rollback()
 
     def mark_section_present(self, course: Course) -> bool:
-        """Clear cancellation state after a page that parsed. Returns True on relist."""
+        """Clear cancellation state after a successful read. Returns True on relist."""
         relisted = False
 
         if course.section_gone_streak:
@@ -628,10 +532,10 @@ class SeatSniper:
         return relisted
 
     def mark_section_gone(self, course: Course, tracks: Sequence[Track]) -> bool:
-        """Record one "No detailed class info" read. Returns True on delist.
+        """Record one "no such section" read. Returns True on delist.
 
-        Banner returns that page transiently, so a section is only treated as
-        cancelled once the streak clears the configured threshold.
+        A single miss is not proof of cancellation, so a section is only
+        treated as cancelled once the streak clears the configured threshold.
         """
         threshold = max(1, settings.SNIPER_SECTION_GONE_THRESHOLD)
         # Capped: once delisted the hourly recheck tier keeps landing here, and
@@ -647,7 +551,7 @@ class SeatSniper:
 
         if streak < threshold:
             logger.warning(
-                "CRN %s (%s): section detail page missing (%d/%d consecutive) - "
+                "CRN %s (%s): Banner has no such section (%d/%d consecutive) - "
                 "not delisting yet.",
                 course.crn, course.course_code, streak, threshold,
             )
@@ -655,12 +559,12 @@ class SeatSniper:
             return False
 
         course.is_listed = False
-        course.delisted_at = datetime.now()
+        course.delisted_at = utcnow()
         self.db.commit()
 
         logger.error(
-            "CRN %s (%s): SECTION CANCELLED - %d consecutive 'No detailed class "
-            "info' responses. Delisted; %d track(s) will stop being checked.",
+            "CRN %s (%s): SECTION CANCELLED - %d consecutive 'no such section' "
+            "responses. Delisted; %d track(s) will stop being checked.",
             course.crn, course.course_code, streak, len(tracks),
         )
 
@@ -671,40 +575,43 @@ class SeatSniper:
 
     # --- Notifications ----------------------------------------------------
 
-    def process_track_notifications(self, track: Track, old_seats: int, new_seats: int):
+    def process_track_notifications(self, track: Track, old_seats: int, new_seats: int) -> bool:
         """
-        Process notifications for a track based on seat changes.
+        Apply one fresh seat reading to a track. Returns True if it notified.
 
-        Args:
-            track: The Track object
-            old_seats: Previous seat count
-            new_seats: Current seat count
+        A track's first reading - or its first after a long gap - is a
+        baseline, never a transition. A brand-new track carries whatever seat
+        count the inventory last saw, and alerting on the difference between
+        that and the first live read would be a false "seat open".
         """
-        # Determine if we need to notify
-        notify = False
-        notification_type = None
+        now = utcnow()
+        last_read_age = _seconds_since(track.last_checked)
+        is_baseline = last_read_age is None or last_read_age > TRACK_BASELINE_STALE_SECONDS
 
-        # Seat opened (was 0, now > 0)
-        if old_seats == 0 and new_seats > 0 and track.notify_on_open:
-            notify = True
-            notification_type = "seat_open"
-            track.last_status = "open"
-
-        # Seat closed (was > 0, now 0)
-        elif old_seats > 0 and new_seats == 0 and track.notify_on_close:
-            notify = True
-            notification_type = "seat_closed"
-            track.last_status = "closed"
-
-        # Update track status
         track.last_seats = new_seats
-        track.last_checked = datetime.now()
+        track.last_checked = now
 
-        if notify:
-            track.last_notified = datetime.now()
+        if is_baseline:
+            track.last_status = "open" if new_seats > 0 else "closed"
+            self.db.commit()
+            return False
+
+        notification_type = None
+        if old_seats == 0 and new_seats > 0:
+            track.last_status = "open"
+            if track.notify_on_open:
+                notification_type = "seat_open"
+        elif old_seats > 0 and new_seats == 0:
+            track.last_status = "closed"
+            if track.notify_on_close:
+                notification_type = "seat_closed"
+
+        if notification_type:
+            track.last_notified = now
             self.send_notification(track, notification_type, new_seats)
 
         self.db.commit()
+        return notification_type is not None
 
     def already_notified_cancelled(self, user_id: int, course_id: int) -> bool:
         """Whether this user has already been told this section was cancelled.
@@ -830,24 +737,35 @@ class SeatSniper:
 
     # --- Queue ------------------------------------------------------------
 
-    def load_tracked_courses(self, listed: bool = True) -> Dict[Tuple[str, str], List[Track]]:
-        """Active tracks for the current term, grouped by term-scoped CRN.
-
-        Old-term tracks stay in the database but do not consume worker time.
-        `listed=False` selects the delisted courses handled by the
-        low-frequency recheck tier.
-        """
-        active_tracks = self.db.query(Track).join(Course).filter(
+    def _tracked_query(self, listed: bool):
+        return self.db.query(Track).join(Course).filter(
             Track.is_active == True,
-            Course.term_code == settings.CURRENT_TERM_CODE,
+            Course.term_code.in_(self.checked_term_codes()),
             Course.is_listed == (True if listed else False),
-        ).all()
+        )
 
+    @staticmethod
+    def _group_by_course(tracks: Sequence[Track]) -> Dict[Tuple[str, str], List[Track]]:
         grouped: Dict[Tuple[str, str], List[Track]] = {}
-        for track in active_tracks:
+        for track in tracks:
             course_key = (track.course.term_code, track.course.crn)
             grouped.setdefault(course_key, []).append(track)
         return grouped
+
+    def load_tracked_courses(self, listed: bool = True) -> Dict[Tuple[str, str], List[Track]]:
+        """Active tracks in every open term, grouped by term-scoped CRN.
+
+        Tracks in terms Purdue has made View Only stay in the database but do
+        not consume worker time. `listed=False` selects the delisted courses
+        handled by the low-frequency recheck tier.
+        """
+        return self._group_by_course(self._tracked_query(listed).all())
+
+    def load_never_checked_courses(self) -> Dict[Tuple[str, str], List[Track]]:
+        """Listed tracked courses that have no successful reading yet."""
+        return self._group_by_course(
+            self._tracked_query(listed=True).filter(Course.last_checked.is_(None)).all()
+        )
 
     def _ordered_course_keys(self, crn_tracks: Dict) -> List[Tuple[str, str]]:
         """Course keys in a stable order, rotated to where we left off.
@@ -866,12 +784,13 @@ class SeatSniper:
     def check_one_course(
         self, course: Course, tracks: Sequence[Track], summary: SegmentSummary
     ) -> SeatCheckResult:
-        """Issue one paced check and apply everything it implies."""
-        runtime_state.pacer.acquire()
-
+        """Issue one check (paced per request) and apply everything it implies."""
         result = self.check_seat_availability(course.crn, course.term_code)
         summary.attempted += 1
         summary.record(result.status)
+
+        if result.status in (CheckStatus.OK, CheckStatus.SECTION_GONE):
+            runtime_state.note_valid_response()
 
         if result.ok:
             raised = runtime_state.pacer.record_success()
@@ -893,7 +812,7 @@ class SeatSniper:
             if self.mark_section_present(course):
                 summary.sections_relisted += 1
                 logger.warning(
-                    "CRN %s (%s): RELISTED - the section detail page is back, "
+                    "CRN %s (%s): RELISTED - Banner lists the section again, "
                     "resuming seat checks.",
                     course.crn, course.course_code,
                 )
@@ -901,11 +820,7 @@ class SeatSniper:
             self.update_course_seats(course, seat_data)
 
             for track in tracks:
-                old_track_seats = track.last_seats
-                self.process_track_notifications(track, old_track_seats, new_seats)
-
-                if (old_track_seats == 0 and new_seats > 0 and track.notify_on_open) or \
-                   (old_track_seats > 0 and new_seats == 0 and track.notify_on_close):
+                if self.process_track_notifications(track, track.last_seats, new_seats):
                     summary.notifications_sent += 1
 
             summary.checked += 1
@@ -929,11 +844,25 @@ class SeatSniper:
                 summary.sections_delisted += 1
         else:
             logger.error(
-                "CRN %s (%s): PARSE FAILED on an apparently valid page - %s",
+                "CRN %s (%s): PARSE FAILED - Banner answered with something we "
+                "do not understand: %s",
                 course.crn, course.course_code, result.detail,
             )
+            if runtime_state.note_parse_failure():
+                summary.systemic_failure = True
 
         return result
+
+    def _wait_out_backoff(self, seconds: float, stop_event: Optional[threading.Event]) -> None:
+        """Sleep through a backoff in chunks, heartbeating between them."""
+        waited = 0.0
+        while waited < seconds:
+            if stop_event is not None and stop_event.is_set():
+                return
+            chunk = min(BACKOFF_HEARTBEAT_INTERVAL_SECONDS, seconds - waited)
+            _interruptible_sleep(chunk, stop_event)
+            waited += chunk
+            self.write_heartbeat("backing_off")
 
     def run_queue_segment(
         self,
@@ -948,64 +877,105 @@ class SeatSniper:
         for air - to reload the queue, run the delisted tier, and report
         progress - and so tests can drive a bounded amount of work.
 
+        Courses with no reading yet are checked first, and the walk polls for
+        new ones every SNIPER_NEW_TRACK_POLL_SECONDS, so a fresh track gets its
+        first live seat count in seconds rather than at the next reload.
+
         `deadline` is read off the pacer's clock, which in production is
         `time.monotonic`. The pacer is what actually consumes wall-clock time
         here, so sharing its clock keeps the two from disagreeing.
         """
         summary = SegmentSummary()
+        clock = runtime_state.pacer.clock
 
-        # A tripped breaker means Purdue is actively refusing us. Wait it out
-        # rather than grinding requests into the wall, which is what kept the
-        # block open during the 2026-08-25 incident.
+        # An active backoff means Purdue is refusing us or answering nonsense.
+        # Wait it out rather than grinding requests into the wall, which is
+        # what kept the block open during the 2026-08-25 incident.
         backoff_remaining = runtime_state.backoff_remaining_seconds()
         if backoff_remaining > 0:
             summary.waited_for_backoff_seconds = backoff_remaining
             logger.warning(
-                "Sniper backoff active (level %d): pausing %.1fs before "
+                "Sniper backoff active (level %d%s): pausing %.1fs before "
                 "contacting Purdue again.",
-                runtime_state.backoff_level, backoff_remaining,
+                runtime_state.backoff_level,
+                ", systemic failure" if runtime_state.systemic_failure else "",
+                backoff_remaining,
             )
-            time.sleep(backoff_remaining)
+            self._wait_out_backoff(backoff_remaining, stop_event)
+            if stop_event is not None and stop_event.is_set():
+                return summary
 
         crn_tracks = self.load_tracked_courses()
         if not crn_tracks:
             logger.info("No active tracks found.")
             return summary
 
-        ordered_keys = self._ordered_course_keys(crn_tracks)
-        total = len(ordered_keys)
-        summary.total_courses = total
+        rotation = self._ordered_course_keys(crn_tracks)
+        priority = [key for key in sorted(crn_tracks) if crn_tracks[key][0].course.last_checked is None]
+        summary.total_courses = len(crn_tracks)
 
         logger.info(
-            "Walking %d tracked course(s) at %.3f req/s (queue position %d).",
-            total, runtime_state.pacer.rate, runtime_state.current_rotation(total),
+            "Walking %d tracked course(s) at %.3f req/s (queue position %d, "
+            "%d never checked first).",
+            summary.total_courses, runtime_state.pacer.rate,
+            runtime_state.current_rotation(len(rotation)), len(priority),
         )
 
         consecutive_failures = 0
         max_failures = max(1, settings.SNIPER_MAX_CONSECUTIVE_FAILURES)
-        index = 0
+        poll_seconds = max(1, settings.SNIPER_NEW_TRACK_POLL_SECONDS)
+        next_poll = clock() + poll_seconds
+        rotation_index = 0
 
         while True:
-            if max_courses is not None and index >= max_courses:
+            if max_courses is not None and summary.attempted >= max_courses:
                 break
-            if deadline is not None and runtime_state.pacer.clock() >= deadline:
+            if deadline is not None and clock() >= deadline:
                 break
             if stop_event is not None and stop_event.is_set():
                 break
 
-            course_key = ordered_keys[index % total]
+            if clock() >= next_poll:
+                for key, tracks in self.load_never_checked_courses().items():
+                    if key in crn_tracks:
+                        continue
+                    crn_tracks[key] = tracks
+                    priority.append(key)
+                    summary.total_courses += 1
+                    logger.info(
+                        "CRN %s (%s): newly tracked, checking it next.",
+                        key[1], tracks[0].course.course_code,
+                    )
+                next_poll = clock() + poll_seconds
+
+            from_rotation = not priority
+            if from_rotation:
+                course_key = rotation[rotation_index % len(rotation)]
+                rotation_index += 1
+            else:
+                course_key = priority.pop(0)
+
             tracks = crn_tracks[course_key]
             course = tracks[0].course  # All tracks share the same course
 
             result = self.check_one_course(course, tracks, summary)
-            index += 1
-            runtime_state.advance_rotation(1, total)
 
-            sweep_seconds = runtime_state.note_sweep_progress(
-                total, runtime_state.pacer.clock()
-            )
-            if sweep_seconds is not None:
-                self._log_sweep_complete(sweep_seconds, total)
+            if from_rotation:
+                runtime_state.advance_rotation(1, len(rotation))
+                sweep_seconds = runtime_state.note_sweep_progress(len(rotation), clock())
+                if sweep_seconds is not None:
+                    self._log_sweep_complete(sweep_seconds, len(rotation))
+
+            if summary.systemic_failure:
+                delay_seconds = runtime_state.trip_systemic_backoff()
+                logger.critical(
+                    "SNIPER SYSTEMIC FAILURE: %d consecutive responses from Banner "
+                    "could not be parsed (latest: %s). This looks like Purdue "
+                    "changed or retired the endpoint, not a bad row. Pausing all "
+                    "requests for %.0fs; one probe per pause until it parses again.",
+                    settings.SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES, result.detail, delay_seconds,
+                )
+                break
 
             if result.is_rate_limit_signal:
                 consecutive_failures += 1
@@ -1035,6 +1005,9 @@ class SeatSniper:
         delisted once could never be relisted even if Purdue restored it.
         """
         summary = SegmentSummary()
+        if runtime_state.backoff_remaining_seconds() > 0:
+            return summary
+
         crn_tracks = self.load_tracked_courses(listed=False)
         if not crn_tracks:
             return summary
@@ -1048,7 +1021,12 @@ class SeatSniper:
             if stop_event is not None and stop_event.is_set():
                 break
             tracks = crn_tracks[course_key]
-            self.check_one_course(tracks[0].course, tracks, summary)
+            result = self.check_one_course(tracks[0].course, tracks, summary)
+            if summary.systemic_failure:
+                runtime_state.trip_systemic_backoff()
+                break
+            if result.status is CheckStatus.BLOCKED:
+                break
 
         if summary.sections_relisted:
             logger.warning(
@@ -1064,6 +1042,27 @@ class SeatSniper:
 
     # --- Observability ----------------------------------------------------
 
+    def write_heartbeat(self, state: str, summary: Optional[SegmentSummary] = None) -> None:
+        """Record that the worker is alive, for the health endpoint and alerts."""
+        last_success = runtime_state.last_success_at
+        payload = {
+            "state": state,
+            "last_success_at": last_success.isoformat() if last_success else None,
+            "pacer_rate": runtime_state.pacer.rate,
+            "backoff_remaining_seconds": runtime_state.backoff_remaining_seconds(),
+            "consecutive_parse_failures": runtime_state.consecutive_parse_failures,
+            "systemic_failure": runtime_state.systemic_failure,
+            "segment": summary.as_dict() if summary is not None else None,
+        }
+        try:
+            write_heartbeat(self.db, payload)
+        except Exception as e:
+            logger.exception("Could not write the sniper heartbeat: %s", e)
+            self.db.rollback()
+
+    def has_tracked_courses(self) -> bool:
+        return self._tracked_query(listed=True).first() is not None
+
     def staleness_percentiles(self) -> Optional[Dict[str, float]]:
         """Age in seconds of the last successful check, across tracked courses.
 
@@ -1072,22 +1071,21 @@ class SeatSniper:
         """
         courses = self.db.query(Course).join(Track).filter(
             Track.is_active == True,
-            Course.term_code == settings.CURRENT_TERM_CODE,
+            Course.term_code.in_(self.checked_term_codes()),
             Course.is_listed == True,
         ).distinct().all()
 
         if not courses:
             return None
 
-        now = datetime.now()
         ages: List[float] = []
         never_checked = 0
         for course in courses:
-            if course.last_checked is None:
+            age = _seconds_since(course.last_checked)
+            if age is None:
                 never_checked += 1
                 continue
-            reference = now if course.last_checked.tzinfo is None else datetime.now(course.last_checked.tzinfo)
-            ages.append(max(0.0, (reference - course.last_checked).total_seconds()))
+            ages.append(age)
 
         if not ages:
             return {"courses": len(courses), "never_checked": never_checked}
@@ -1102,7 +1100,7 @@ class SeatSniper:
         }
 
     def log_staleness(self) -> None:
-        """Emit the staleness line. Baseline before the pacer: p50 16m40s, p90 31m49s."""
+        """Emit the staleness line."""
         stats = self.staleness_percentiles()
         if not stats:
             return
@@ -1162,8 +1160,8 @@ class SeatSniper:
 
     def close(self):
         """Clean up resources"""
-        if self.session:
-            self.session.close()
+        if self.banner:
+            self.banner.close()
         if self.db:
             self.db.close()
 
@@ -1180,11 +1178,16 @@ def run_sniper_forever(stop_event: Optional[threading.Event] = None) -> None:
     """Walk the tracked-course queue continuously until asked to stop.
 
     Each iteration builds a fresh SeatSniper - so the database session stays
-    healthy and the tracked-course list is reloaded - and walks the queue for
-    up to `SNIPER_COURSE_REFRESH_SECONDS`. Pacer, backoff, rotation and sweep
-    accounting live in `runtime_state` and survive across iterations.
+    healthy and the tracked-course and term lists are reloaded - and walks the
+    queue for up to `SNIPER_COURSE_REFRESH_SECONDS`. Pacer, backoff, rotation
+    and sweep accounting live in `runtime_state` and survive across
+    iterations. After every segment the worker heartbeats, evaluates health
+    for alerting, and pings the dead-man's switch if healthy.
     """
+    from .alerts import report_segment
+
     refresh_seconds = max(30, settings.SNIPER_COURSE_REFRESH_SECONDS)
+    poll_seconds = max(1, settings.SNIPER_NEW_TRACK_POLL_SECONDS)
     logger.info(
         "Seat sniper starting continuous walk: refreshing the course queue "
         "every %ds, pacer starting at %.3f req/s (clamped to %.2f-%.2f).",
@@ -1203,10 +1206,21 @@ def run_sniper_forever(stop_event: Optional[threading.Event] = None) -> None:
                     stop_event=stop_event,
                 )
                 sniper.log_staleness()
+                sniper.write_heartbeat(
+                    "idle" if summary.total_courses == 0 else "running", summary
+                )
+                report_segment(sniper.db)
 
                 if summary.total_courses == 0:
-                    # Nothing to do; do not spin.
-                    _interruptible_sleep(refresh_seconds, stop_event)
+                    # Nothing to do; do not spin, but notice a first track fast.
+                    waited = 0
+                    while waited < refresh_seconds:
+                        if stop_event is not None and stop_event.is_set():
+                            break
+                        _interruptible_sleep(poll_seconds, stop_event)
+                        waited += poll_seconds
+                        if sniper.has_tracked_courses():
+                            break
 
         except Exception as e:
             logger.exception("Seat sniper loop error, retrying shortly: %s", e)

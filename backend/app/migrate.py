@@ -83,6 +83,35 @@ def _ensure_course_cancellation_columns() -> None:
             )
 
 
+def _rename_seats_available_column() -> None:
+    """`seats_available` always held the *enrolled* count (Banner 8's "Actual"
+    column), which reads as the opposite of Banner 9's `seatsAvailable` (seats
+    left). Rename it so the name says what it stores.
+
+    Both PostgreSQL and SQLite (3.25+) support RENAME COLUMN in place. The API
+    and the worker both migrate on startup, so a concurrent rename by the other
+    process is tolerated rather than treated as a failure.
+    """
+    inspector = inspect(engine)
+    if "courses" not in inspector.get_table_names():
+        return
+    columns = _column_names(inspector, "courses")
+    if "seats_available" not in columns or "seats_enrolled" in columns:
+        return
+
+    logger.info("Renaming 'courses.seats_available' to 'seats_enrolled'...")
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE courses RENAME COLUMN seats_available TO seats_enrolled")
+            )
+    except Exception:
+        if "seats_enrolled" in _column_names(inspect(engine), "courses"):
+            logger.info("'seats_enrolled' already renamed by another process.")
+            return
+        raise
+
+
 def _sqlite_courses_need_rebuild(inspector) -> bool:
     if "courses" not in inspector.get_table_names():
         return False
@@ -115,7 +144,7 @@ def _rebuild_sqlite_courses_table() -> None:
         INSERT INTO courses_new (
             id, crn, course_code, title, instructor, time, days, schedule_type,
             term_code, term_name, section, is_listed, section_gone_streak,
-            delisted_at, seats_available, seats_capacity,
+            delisted_at, seats_enrolled, seats_capacity,
             seats_remaining, last_checked, created_at, updated_at
         )
         SELECT
@@ -133,7 +162,7 @@ def _rebuild_sqlite_courses_table() -> None:
             {existing_or_default("is_listed", "1")},
             {existing_or_default("section_gone_streak", "0")},
             {existing_or_default("delisted_at", "NULL")},
-            seats_available,
+            {existing_or_default("seats_enrolled", existing_or_default("seats_available", "0"))},
             seats_capacity,
             seats_remaining,
             last_checked,
@@ -161,7 +190,7 @@ def _rebuild_sqlite_courses_table() -> None:
         is_listed BOOLEAN NOT NULL DEFAULT 1,
         section_gone_streak INTEGER NOT NULL DEFAULT 0,
         delisted_at DATETIME,
-        seats_available INTEGER,
+        seats_enrolled INTEGER,
         seats_capacity INTEGER,
         seats_remaining INTEGER,
         last_checked DATETIME,
@@ -239,6 +268,7 @@ def migrate() -> None:
         _migrate_postgres()
 
     _ensure_course_cancellation_columns()
+    _rename_seats_available_column()
 
     logger.info("Database migration check complete.")
 
