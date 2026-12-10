@@ -1183,3 +1183,360 @@ def test_section_row_helper_matches_the_real_fixture_shape():
     """Guard the test helper itself against drifting from Banner's shape."""
     real = load_json("keyword_13117.json")["data"][0]
     assert set(section_row("1")) == set(real)
+
+
+# --- A CRN lookup that cannot prove anything ------------------------------
+
+def test_a_crn_that_is_also_a_course_number_is_not_reported_cancelled(db, fast_pacer, monkeypatch, sent_emails):
+    """The 2026-12-10 false cancellation, end to end.
+
+    CRN 16400 is NUTR 30300 Y05 in Fall 2026, but the keyword 16400 also
+    matches 34 CM, ME and THTR 16400 sections, and the real row is 33rd. A
+    lookup that read 10 rows called the section gone, and its tracker was
+    emailed that it had been cancelled.
+    """
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    fake = CatalogBanner(load_json("keyword_16400_202710.json")["data"])
+    course = track(db, "16400", "NUTR 30300", term=FALL, checked=False, notify_on_open=True)
+
+    summary = sweep(fake)
+
+    db.refresh(course)
+    assert sent_emails == []
+    assert summary.sections_delisted == 0
+    assert fake.searched_crns == ["16400"], "the fast lane looked it up by CRN, once"
+    assert course.is_listed is True
+    assert course.section_gone_streak == 0
+    assert course.course_code == "NUTR 30300"
+    assert course.last_checked is not None
+    assert course.seats_capacity == 40 and course.seats_remaining == 0
+
+
+def inconclusive_lookup(crn):
+    """A CRN lookup that comes back short of its totalCount, on both attempts."""
+    rows = [row(str(70000 + i), "CM 16400") for i in range(10)]
+
+    def page(offset):
+        return lambda p: p.get("txt_keywordlike") == crn and int(p["pageOffset"]) == offset
+
+    return [
+        fault_once(page(0), search_payload(rows, total=35)),
+        fault_once(page(10), search_payload([], total=35)),
+    ] * 2
+
+
+def test_an_inconclusive_delisting_confirmation_changes_nothing(db, fast_pacer, monkeypatch, sent_emails):
+    """No delisting, no streak, no re-filing, no email - and no alarm either."""
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 3)
+    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_PARSE_FAILURES", 1)
+    monkeypatch.setattr(settings, "SNIPER_MAX_CONSECUTIVE_FAILURES", 1)
+    fake = CatalogBanner([row("10001")])
+    track(db, "10001")
+    course = track(db, "10002")
+    course.section_gone_streak = 2
+    db.commit()
+    fake.faults.extend(inconclusive_lookup("10002"))
+
+    summary = sweep(fake)
+
+    db.refresh(course)
+    assert fake.searched_crns == ["10002"] * 4, "two pages, twice"
+    assert course.is_listed is True
+    assert course.section_gone_streak == 2
+    assert course.course_code == "CS 18000"
+    assert sent_emails == []
+    assert summary.sections_delisted == 0
+    assert summary.status_counts[CheckStatus.INCONCLUSIVE] == 1
+    assert not summary.systemic_failure and not summary.breaker_tripped
+    assert runtime_state.consecutive_parse_failures == 0
+    assert runtime_state.backoff_remaining_seconds() == 0
+
+
+def test_an_inconclusive_fast_lane_lookup_leaves_the_course_for_its_listing(db, fast_pacer, monkeypatch, sent_emails):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    fake = CatalogBanner([row("10001", enrolled=20)])
+    course = track(db, "10001", checked=False)
+    fake.faults.extend(inconclusive_lookup("10001"))
+
+    summary = sweep(fake)
+
+    db.refresh(course)
+    assert summary.status_counts[CheckStatus.INCONCLUSIVE] == 1
+    assert course.section_gone_streak == 0 and course.is_listed is True
+    assert course.seats_remaining == 10, "its listing read it"
+    assert sent_emails == []
+
+
+# --- Tracks deleted or deactivated mid-sweep -------------------------------
+#
+# A sweep takes minutes, and users keep using the site while it runs. On
+# 2026-12-10 a user deleted a track mid-sweep; the next reading for it raised
+# ObjectDeletedError, and the worker threw the whole sweep away.
+
+def catalog_code(crn):
+    """The course code `big_catalog` gives a CRN."""
+    return f"CS {10000 + (int(crn) - 60000) % 50}"
+
+
+def open_seats_across_pages(db, fake):
+    """Tracked sections on each of three listing pages, all with a seat opening.
+
+    Users 1 and 2 track the page-two section.
+    """
+    for crn, users in (("60001", (0,)), ("60600", (1, 2)), ("61050", (3,))):
+        track(db, crn, catalog_code(crn), users=users, notify_on_open=True)
+        fake.set_enrolled(crn, 25)
+
+
+def api_track(db, crn, n):
+    """The Track a user would delete or pause through the API, fresh from the database."""
+    db.expire_all()
+    return db.query(models.Track).join(models.Course).filter(
+        models.Course.crn == crn, models.Track.user_id == user(db, n).id,
+    ).one()
+
+
+def between_pages(fake, action, offset=BANNER_PAGE_SIZE):
+    """Run `action` just before the listing page at `offset` is served."""
+    done = []
+
+    def fault(params):
+        if not done and listing_page(offset)(params):
+            done.append(1)
+            action()
+        return None
+
+    fake.faults.append(fault)
+    return done
+
+
+def recipients(sent_emails):
+    return sorted(to for to, _, _ in sent_emails)
+
+
+def logs_by_user(db):
+    db.expire_all()
+    counts = {}
+    for log in db.query(models.NotificationLog).all():
+        counts[log.user_id] = counts.get(log.user_id, 0) + 1
+    return counts
+
+
+def test_a_track_deleted_between_pages_does_not_abort_the_sweep(db, fast_pacer, sent_emails, caplog):
+    fake = CatalogBanner(big_catalog(count=1100))
+    open_seats_across_pages(db, fake)
+
+    def user_deletes_track():
+        db.delete(api_track(db, "60600", 1))
+        db.commit()
+
+    done = between_pages(fake, user_deletes_track)
+
+    with caplog.at_level("INFO", logger="workers.sniper"):
+        summary = sweep(fake)
+
+    assert done
+    assert summary.complete_groups == 1
+    assert recipients(sent_emails) == [
+        "student0@purdue.edu", "student2@purdue.edu", "student3@purdue.edu",
+    ]
+    assert summary.notifications_sent == 3
+    assert logs_by_user(db) == {user(db, n).id: 1 for n in (0, 2, 3)}
+    assert db.query(models.Course).filter_by(crn="61050").one().seats_remaining == 5
+    dropped = [r for r in caplog.records if "deleted" in r.getMessage()]
+    assert dropped and all(r.levelname == "INFO" for r in dropped)
+
+
+def test_a_track_deactivated_between_pages_is_skipped(db, fast_pacer, sent_emails):
+    fake = CatalogBanner(big_catalog(count=1100))
+    open_seats_across_pages(db, fake)
+
+    def user_pauses_track():
+        api_track(db, "60600", 1).is_active = False
+        db.commit()
+
+    between_pages(fake, user_pauses_track)
+
+    summary = sweep(fake)
+
+    assert summary.complete_groups == 1
+    assert recipients(sent_emails) == [
+        "student0@purdue.edu", "student2@purdue.edu", "student3@purdue.edu",
+    ]
+    assert api_track(db, "60600", 1).last_seats == 0, "a paused track is not written to"
+    assert api_track(db, "60600", 2).last_seats == 5
+
+
+def test_a_course_deleted_between_pages_does_not_abort_the_sweep(db, fast_pacer, sent_emails):
+    """Deleting a Course cascades to its tracks."""
+    fake = CatalogBanner(big_catalog(count=1100))
+    open_seats_across_pages(db, fake)
+
+    def course_deleted():
+        db.expire_all()
+        db.delete(db.query(models.Course).filter_by(crn="60600").one())
+        db.commit()
+
+    between_pages(fake, course_deleted)
+
+    summary = sweep(fake)
+
+    assert summary.complete_groups == 1
+    assert recipients(sent_emails) == ["student0@purdue.edu", "student3@purdue.edu"]
+    assert db.query(models.Course).filter_by(crn="60600").count() == 0
+
+
+def test_a_track_deleted_before_its_cancellation_is_not_notified(db, fast_pacer, monkeypatch, sent_emails):
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    fake = CatalogBanner(big_catalog(count=1100))
+    open_seats_across_pages(db, fake)
+    gone = track(db, "69999", "CS 10002", users=(4, 5))
+
+    def user_deletes_track():
+        db.delete(api_track(db, "69999", 4))
+        db.commit()
+
+    between_pages(fake, user_deletes_track, offset=2 * BANNER_PAGE_SIZE)
+
+    summary = sweep(fake)
+
+    db.refresh(gone)
+    assert gone.is_listed is False and summary.sections_delisted == 1
+    cancelled = [to for to, subject, _ in sent_emails if "No Longer Offered" in subject]
+    assert cancelled == ["student5@purdue.edu"]
+
+
+def test_a_course_whose_tracks_all_go_mid_sweep_is_not_delisted(db, fast_pacer, monkeypatch, sent_emails):
+    """Nobody is watching it any more, so there is nobody to tell."""
+    monkeypatch.setattr(settings, "SNIPER_SECTION_GONE_THRESHOLD", 1)
+    fake = CatalogBanner(big_catalog(count=1100))
+    open_seats_across_pages(db, fake)
+    gone = track(db, "69999", "CS 10002", users=(4,))
+
+    def user_pauses_track():
+        api_track(db, "69999", 4).is_active = False
+        db.commit()
+
+    between_pages(fake, user_pauses_track)
+
+    summary = sweep(fake)
+
+    db.refresh(gone)
+    assert gone.is_listed is True and gone.section_gone_streak == 0
+    assert summary.sections_delisted == 0
+    assert not [s for _, s, _ in sent_emails if "No Longer Offered" in s]
+
+
+def test_a_track_deleted_during_its_fast_lane_lookup(db, fast_pacer, sent_emails):
+    fake = CatalogBanner([row("10001"), row("10002", enrolled=20)])
+    track(db, "10001")
+    course = track(db, "10002", checked=False, users=(0, 1))
+
+    def user_deletes_track(params):
+        if params.get("txt_keywordlike") == "10002":
+            db.delete(api_track(db, "10002", 0))
+            db.commit()
+        return None
+
+    fake.faults.append(user_deletes_track)
+
+    summary = sweep(fake)
+
+    db.refresh(course)
+    assert fake.searched_crns == ["10002"]
+    assert course.seats_remaining == 10
+    assert api_track(db, "10002", 1).last_seats == 10
+    assert summary.complete_groups == 1
+
+
+def test_a_track_deleted_during_the_delisted_recheck(db, fast_pacer, sent_emails):
+    fake = CatalogBanner([row("10001", enrolled=20)])
+    course = track(db, "10001", users=(0, 1), is_listed=False)
+
+    def user_deletes_track(params):
+        if "txt_subject" in params:
+            fake.faults.remove(user_deletes_track)
+            db.delete(api_track(db, "10001", 0))
+            db.commit()
+        return None
+
+    fake.faults.append(user_deletes_track)
+
+    with make_sniper(fake) as sniper:
+        summary = sniper.recheck_delisted_courses()
+
+    db.refresh(course)
+    assert course.is_listed is True and summary.sections_relisted == 1
+    assert api_track(db, "10001", 1).last_seats == 10
+
+
+def test_a_track_deleted_while_its_email_is_sent_is_logged_once(db, fast_pacer, monkeypatch):
+    """The email went out, so its log must land; nobody else's may double."""
+    track(db, "10001", users=(0, 1, 2), notify_on_open=True)
+    fake = CatalogBanner([row("10001", enrolled=27)])
+    sent = []
+
+    def send(to, subject, html):
+        sent.append(to)
+        if to == "student1@purdue.edu":
+            db.delete(api_track(db, "10001", 1))
+            db.commit()
+        return True, None
+
+    monkeypatch.setattr("workers.notifier.send_email_notification", send)
+
+    summary = sweep(fake)
+
+    assert sorted(sent) == ["student0@purdue.edu", "student1@purdue.edu", "student2@purdue.edu"]
+    assert summary.notifications_sent == 3
+    assert logs_by_user(db) == {user(db, n).id: 1 for n in (0, 1, 2)}
+    assert api_track(db, "10001", 2).last_status == "open"
+
+    assert sweep(fake).notifications_sent == 0, "nothing is re-sent next sweep"
+    assert len(sent) == 3
+
+
+def test_a_track_deleted_while_another_is_emailed_is_skipped(db, fast_pacer, monkeypatch):
+    track(db, "10001", users=(0, 1, 2), notify_on_open=True)
+    fake = CatalogBanner([row("10001", enrolled=27)])
+    sent = []
+    deleted = []
+
+    def send(to, subject, html):
+        sent.append(to)
+        if not deleted:
+            victim = next(n for n in (0, 1, 2) if f"student{n}@purdue.edu" != to)
+            db.delete(api_track(db, "10001", victim))
+            db.commit()
+            deleted.append(f"student{victim}@purdue.edu")
+        return True, None
+
+    monkeypatch.setattr("workers.notifier.send_email_notification", send)
+
+    summary = sweep(fake)
+
+    assert len(sent) == 2 and deleted[0] not in sent
+    assert summary.notifications_sent == 2
+    assert sorted(logs_by_user(db).values()) == [1, 1]
+
+
+def test_a_course_deleted_while_its_reading_is_written(db, fast_pacer, monkeypatch, sent_emails):
+    fake = CatalogBanner([row("10001", enrolled=27), row("10002", enrolled=27)])
+    track(db, "10001", notify_on_open=True)
+    track(db, "10002", users=(1,), notify_on_open=True)
+    present = SeatSniper.mark_section_present
+
+    def deleted_underneath(self, course):
+        if course.crn == "10001":
+            db.expire_all()
+            db.delete(db.query(models.Course).filter_by(crn="10001").one())
+            db.commit()
+        return present(self, course)
+
+    monkeypatch.setattr(SeatSniper, "mark_section_present", deleted_underneath)
+
+    summary = sweep(fake)
+
+    assert recipients(sent_emails) == ["student1@purdue.edu"]
+    assert summary.complete_groups == 1
+    assert (SPRING, "10001") not in summary.refreshed

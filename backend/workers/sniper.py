@@ -46,7 +46,17 @@ one totalCount, every row accounted for - counts toward
 SNIPER_SECTION_GONE_THRESHOLD. A failed, partial or inconsistent listing
 counts nothing. Before the last miss delists a section and emails its
 trackers, a direct CRN lookup confirms it, so a course whose subject or
-number changed is found and re-filed instead of reported cancelled.
+number changed is found and re-filed instead of reported cancelled. A lookup
+that cannot prove the CRN present or absent (INCONCLUSIVE) changes nothing.
+
+Tracks that change mid-sweep
+----------------------------
+Users delete and pause tracks while a sweep runs. The sweep re-reads a
+course's tracks before acting on them, and commits each course and each
+track as its own unit, so a track deleted or deactivated mid-sweep (or a
+course deleted with its tracks) is dropped from the sweep and skipped
+instead of aborting it. On 2026-12-10 one deleted track raised
+ObjectDeletedError and the worker threw away the whole sweep.
 """
 
 import logging
@@ -60,7 +70,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import contains_eager
+from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 
 # Add parent directory to path for imports
 sys.path.append(str(Path(__file__).parent.parent))
@@ -91,6 +104,10 @@ TRACK_BASELINE_STALE_SECONDS = 24 * 60 * 60
 FAST_LANE_MAX_PER_POLL = 3
 
 CourseKey = Tuple[str, str]  # (term_code, crn)
+
+# How a row deleted underneath a write unit surfaces: reading an expired
+# instance whose row is gone, or flushing an UPDATE that matches no row.
+VANISHED_ROW_ERRORS = (ObjectDeletedError, StaleDataError)
 
 
 @dataclass
@@ -600,20 +617,77 @@ class SeatSniper:
         )
 
     # --- Persistence ------------------------------------------------------
+    #
+    # A sweep runs for minutes while users keep deleting and pausing tracks,
+    # so nothing here trusts what it loaded earlier. Each course and each
+    # track is re-read before it is acted on and committed as its own unit;
+    # a row that vanishes anyway rolls back only that unit, and the track (or
+    # the course, with all its tracks) drops out of the sweep.
 
-    def update_course_seats(self, course: Course, seat_data: Dict):
-        """Update course seat information in database"""
+    def _refresh_tracks(self, tracks: Sequence[Track]) -> List[Track]:
+        """Re-read tracks and their courses in one query.
+
+        Returns the tracks still active, as this session's instances, in
+        order. Tracks deleted (alone, or with their course) or deactivated
+        since they were loaded are logged and left out.
+        """
+        ids = [sa_inspect(track).identity[0] for track in tracks]
+        if not ids:
+            return []
+        fresh = {
+            track.id: track
+            for track in self.db.query(Track).join(Course)
+            .options(contains_eager(Track.course))
+            .filter(Track.id.in_(ids))
+            .populate_existing()
+        }
+        live = []
+        for track_id in ids:
+            track = fresh.get(track_id)
+            if track is None:
+                logger.info("Track %d was deleted mid-sweep; dropping it from the sweep.", track_id)
+            elif not track.is_active:
+                logger.info(
+                    "Track %d (CRN %s) was deactivated mid-sweep; dropping it from the sweep.",
+                    track_id, track.course.crn,
+                )
+            else:
+                live.append(track)
+        return live
+
+    def _live_course(self, tracks: List[Track]) -> Optional[Course]:
+        """Prune `tracks` in place to the ones still active, and return
+        their course, or None if nobody tracks it any more."""
+        tracks[:] = self._refresh_tracks(tracks)
+        return tracks[0].course if tracks else None
+
+    def _refresh_tracked(self, crn_tracks: Dict[CourseKey, List[Track]]) -> None:
+        """`_live_course` for every course in the sweep, in one query.
+        Courses left with no active track leave `crn_tracks`."""
+        everything = [track for tracks in crn_tracks.values() for track in tracks]
+        alive = {id(track) for track in self._refresh_tracks(everything)}
+        for key in list(crn_tracks):
+            crn_tracks[key][:] = [t for t in crn_tracks[key] if id(t) in alive]
+            if not crn_tracks[key]:
+                del crn_tracks[key]
+
+    def _commit_log(self, log: Optional[NotificationLog]) -> None:
+        """Commit a staged notification log on its own.
+
+        Used after an email has gone out, so the log of it is kept even when
+        the rest of its unit could not be.
+        """
+        if log is None:
+            return
         try:
-            course.seats_capacity = seat_data['seats_capacity']
-            course.seats_enrolled = seat_data['seats_enrolled']
-            course.seats_remaining = seat_data['seats_remaining']
-            course.last_checked = seat_data['last_checked']
-
+            self.db.add(log)
             self.db.commit()
-
-        except Exception as e:
-            logger.error("Error updating course %s: %s", course.crn, e)
+        except SQLAlchemyError as exc:
             self.db.rollback()
+            logger.error(
+                "Could not record the %s notification sent to user %s: %s",
+                log.notification_type, log.user_id, exc,
+            )
 
     def mark_section_present(self, course: Course) -> bool:
         """Clear cancellation state after a successful read. Returns True on relist."""
@@ -629,41 +703,52 @@ class SeatSniper:
 
         return relisted
 
-    def mark_section_gone(self, course: Course, tracks: Sequence[Track]) -> bool:
-        """Record one confirmed "no such section" read. Returns True on delist.
+    def mark_section_gone(self, tracks: List[Track]) -> bool:
+        """Record one confirmed "no such section" read for the course these
+        tracks follow. Returns True on delist.
 
         A single miss is not proof of cancellation, so a section is only
         treated as cancelled once the streak clears the configured threshold.
+        A course nobody tracks any more is left alone.
         """
+        course = self._live_course(tracks)
+        if course is None:
+            return False
+        crn, code, was_listed = course.crn, course.course_code, course.is_listed
+
         threshold = max(1, settings.SNIPER_SECTION_GONE_THRESHOLD)
         # Capped: once delisted the hourly recheck tier keeps landing here, and
         # the count past the threshold carries no information.
-        course.section_gone_streak = min(threshold, (course.section_gone_streak or 0) + 1)
-        streak = course.section_gone_streak
+        streak = min(threshold, (course.section_gone_streak or 0) + 1)
+        course.section_gone_streak = streak
+        # Already delisted: the low-frequency recheck tier keeps the streak
+        # ticking but there is nothing new to announce.
+        delist = was_listed and streak >= threshold
+        if delist:
+            course.is_listed = False
+            course.delisted_at = utcnow()
 
-        if not course.is_listed:
-            # Already delisted; the low-frequency recheck tier keeps the streak
-            # ticking but there is nothing new to announce.
+        try:
             self.db.commit()
+        except VANISHED_ROW_ERRORS:
+            self.db.rollback()
+            logger.info("CRN %s (%s) was deleted mid-sweep; dropping it from the sweep.", crn, code)
+            tracks.clear()
             return False
 
-        if streak < threshold:
+        if was_listed and not delist:
             logger.warning(
                 "CRN %s (%s): Banner has no such section (%d/%d consecutive) - "
                 "not delisting yet.",
-                course.crn, course.course_code, streak, threshold,
+                crn, code, streak, threshold,
             )
-            self.db.commit()
+        if not delist:
             return False
-
-        course.is_listed = False
-        course.delisted_at = utcnow()
-        self.db.commit()
 
         logger.error(
             "CRN %s (%s): SECTION CANCELLED - %d consecutive 'no such section' "
             "responses. Delisted; %d track(s) will stop being checked.",
-            course.crn, course.course_code, streak, len(tracks),
+            crn, code, streak, len(tracks),
         )
 
         for track in tracks:
@@ -673,43 +758,60 @@ class SeatSniper:
 
     # --- Notifications ----------------------------------------------------
 
-    def process_track_notifications(self, track: Track, old_seats: int, new_seats: int) -> bool:
+    def process_track_notifications(self, track: Track, new_seats: int) -> Tuple[bool, bool]:
         """
-        Apply one fresh seat reading to a track. Returns True if it notified.
+        Apply one fresh seat reading to a track, as one unit of work.
+
+        Returns (alive, notified). A track deleted or deactivated mid-sweep
+        is not alive, and nothing of it is written - except the log of an
+        email that already went out.
 
         A track's first reading - or its first after a long gap - is a
         baseline, never a transition. A brand-new track carries whatever seat
         count the inventory last saw, and alerting on the difference between
         that and the first live read would be a false "seat open".
         """
-        now = utcnow()
-        last_read_age = _seconds_since(track.last_checked)
-        is_baseline = last_read_age is None or last_read_age > TRACK_BASELINE_STALE_SECONDS
+        track_id = sa_inspect(track).identity[0]
+        log = None
+        try:
+            if not track.is_active:
+                logger.info("Track %d was deactivated mid-sweep; dropping it from the sweep.", track_id)
+                return False, False
 
-        track.last_seats = new_seats
-        track.last_checked = now
+            now = utcnow()
+            old_seats = track.last_seats
+            last_read_age = _seconds_since(track.last_checked)
+            is_baseline = last_read_age is None or last_read_age > TRACK_BASELINE_STALE_SECONDS
 
-        if is_baseline:
-            track.last_status = "open" if new_seats > 0 else "closed"
+            track.last_seats = new_seats
+            track.last_checked = now
+
+            notification_type = None
+            if is_baseline:
+                track.last_status = "open" if new_seats > 0 else "closed"
+            elif old_seats == 0 and new_seats > 0:
+                track.last_status = "open"
+                if track.notify_on_open:
+                    notification_type = "seat_open"
+            elif old_seats > 0 and new_seats == 0:
+                track.last_status = "closed"
+                if track.notify_on_close:
+                    notification_type = "seat_closed"
+
+            if notification_type:
+                track.last_notified = now
+                log = self.send_notification(track, notification_type, new_seats)
+
+            # The track's new state and the log of its email land together,
+            # so a failure here re-detects the transition next sweep.
             self.db.commit()
-            return False
-
-        notification_type = None
-        if old_seats == 0 and new_seats > 0:
-            track.last_status = "open"
-            if track.notify_on_open:
-                notification_type = "seat_open"
-        elif old_seats > 0 and new_seats == 0:
-            track.last_status = "closed"
-            if track.notify_on_close:
-                notification_type = "seat_closed"
-
-        if notification_type:
-            track.last_notified = now
-            self.send_notification(track, notification_type, new_seats)
-
-        self.db.commit()
-        return notification_type is not None
+            return True, notification_type is not None
+        except VANISHED_ROW_ERRORS:
+            self.db.rollback()
+            logger.info("Track %d was deleted mid-sweep; dropping it from the sweep.", track_id)
+            # Its email went out while the user was tracking, so record it.
+            self._commit_log(log)
+            return False, log is not None
 
     def already_notified_cancelled(self, user_id: int, course_id: int) -> bool:
         """Whether this user has already been told this section was cancelled.
@@ -726,7 +828,15 @@ class SeatSniper:
         return existing is not None
 
     def notify_section_cancelled(self, track: Track) -> bool:
-        """Tell one user their tracked section is gone, at most once."""
+        """Tell one user their tracked section is gone, at most once.
+
+        Nobody is told about a track they deleted or paused since the sweep
+        loaded it.
+        """
+        live = self._refresh_tracks([track])
+        if not live:
+            return False
+        track = live[0]
         try:
             if self.already_notified_cancelled(track.user_id, track.course_id):
                 return False
@@ -734,12 +844,26 @@ class SeatSniper:
             logger.exception("Error checking cancellation notification log: %s", e)
             return False
 
-        self.send_notification(track, "section_cancelled", 0)
+        try:
+            log = self.send_notification(track, "section_cancelled", 0)
+        except VANISHED_ROW_ERRORS:
+            self.db.rollback()
+            logger.info(
+                "Track %d was deleted mid-sweep; dropping it from the sweep.",
+                sa_inspect(track).identity[0],
+            )
+            return False
+        self._commit_log(log)
         return True
 
-    def send_notification(self, track: Track, notification_type: str, seats: int):
+    def send_notification(self, track: Track, notification_type: str, seats: int) -> Optional[NotificationLog]:
         """
-        Send notification via Email.
+        Send notification via Email, and stage its log in the session.
+
+        The caller commits the log with the rest of its unit of work. Returns
+        the staged log, or None if no email was attempted. A track or course
+        that vanished before the email went out raises one of
+        VANISHED_ROW_ERRORS, so nobody is emailed about a deleted track.
 
         Args:
             track: The Track object
@@ -820,7 +944,6 @@ class SeatSniper:
                 error_message=error
             )
             self.db.add(log)
-            self.db.commit()
 
             if success:
                 logger.info(
@@ -829,9 +952,13 @@ class SeatSniper:
                 )
             else:
                 logger.error("Failed to send email: %s", error)
+            return log
 
+        except VANISHED_ROW_ERRORS:
+            raise
         except Exception as e:
             logger.exception("Error sending notification: %s", e)
+            return None
 
 
     # --- Tracked courses --------------------------------------------------
@@ -868,51 +995,70 @@ class SeatSniper:
 
     # --- Applying what Banner said ----------------------------------------
 
-    def apply_reading(
-        self, course: Course, tracks: Sequence[Track], section: SectionSnapshot, summary: SweepSummary
-    ) -> None:
-        """Apply one fresh section reading to a course and every track on it.
+    def apply_reading(self, tracks: List[Track], section: SectionSnapshot, summary: SweepSummary) -> None:
+        """Apply one fresh section reading to the course these tracks follow,
+        and to every one of them that is still active.
 
         The only place a reading lands, whether it came from a listing or a
         single-CRN check: relisting, the seat columns (capacity, enrolled, and
         remaining capped by the cross-list pool), and each track's baseline or
-        notification all happen here.
+        notification all happen here. The course is one unit of work and
+        each track another; `tracks` is pruned in place of any that turn out
+        deleted or deactivated, and emptied if the course itself is gone.
         """
-        seat_data = section.seat_data()
-        seat_data["last_checked"] = utcnow()
-        new_seats = seat_data["seats_remaining"]
-        previous = course.seats_remaining
+        course = self._live_course(tracks)
+        if course is None:
+            return
+        key: CourseKey = (course.term_code, course.crn)
+        crn, code = course.crn, course.course_code
 
+        seat_data = section.seat_data()
+        new_seats = seat_data["seats_remaining"]
         logger.log(
-            logging.INFO if previous != new_seats or course.last_checked is None else logging.DEBUG,
+            logging.INFO if course.seats_remaining != new_seats or course.last_checked is None else logging.DEBUG,
             "CRN %s (%s): %d/%d seats available",
-            course.crn, course.course_code, new_seats, seat_data["seats_capacity"],
+            crn, code, new_seats, seat_data["seats_capacity"],
         )
 
-        if section.course_code and section.course_code != course.course_code:
+        moved = bool(section.course_code) and section.course_code != code
+        if moved:
             # Sweeps find a course through its subject and number, so keep
             # them in step with Banner or the course drops out of its listing.
-            logger.warning(
-                "CRN %s: Banner now lists it as %s (was %s); updating.",
-                course.crn, section.course_code, course.course_code,
-            )
             course.course_code = section.course_code
+        relisted = self.mark_section_present(course)
+        course.seats_capacity = seat_data["seats_capacity"]
+        course.seats_enrolled = seat_data["seats_enrolled"]
+        course.seats_remaining = new_seats
+        course.last_checked = utcnow()
+        try:
+            self.db.commit()
+        except VANISHED_ROW_ERRORS:
+            self.db.rollback()
+            logger.info("CRN %s (%s) was deleted mid-sweep; dropping it from the sweep.", crn, code)
+            tracks.clear()
+            return
 
-        if self.mark_section_present(course):
+        if moved:
+            logger.warning(
+                "CRN %s: Banner now lists it as %s (was %s); updated.",
+                crn, section.course_code, code,
+            )
+        if relisted:
             summary.sections_relisted += 1
             logger.warning(
                 "CRN %s (%s): RELISTED - Banner lists the section again, "
                 "resuming seat checks.",
-                course.crn, course.course_code,
+                crn, section.course_code if moved else code,
             )
 
-        self.update_course_seats(course, seat_data)
-
-        for track in tracks:
-            if self.process_track_notifications(track, track.last_seats, new_seats):
+        for track in list(tracks):
+            alive, notified = self.process_track_notifications(track, new_seats)
+            if notified:
                 summary.notifications_sent += 1
+            if not alive:
+                tracks.remove(track)
 
-        summary.refreshed.add((course.term_code, course.crn))
+        summary.refreshed.add(key)
 
     def _note_call_ok(self, summary: SweepSummary) -> None:
         """Bookkeeping for one Banner call that returned usable data."""
@@ -977,15 +1123,15 @@ class SeatSniper:
             runtime_state.clear_failures()
 
     def _apply_single_result(
-        self, course: Course, tracks: Sequence[Track], result: SeatCheckResult, summary: SweepSummary
+        self, tracks: List[Track], label: str, result: SeatCheckResult, summary: SweepSummary
     ) -> None:
-        """Everything one single-CRN check implies."""
+        """Everything one single-CRN check implies. `label` names the course."""
         summary.attempted += 1
         summary.single_checks += 1
 
         if result.ok:
             self._note_call_ok(summary)
-            self.apply_reading(course, tracks, result.section, summary)
+            self.apply_reading(tracks, result.section, summary)
             return
 
         if result.status is CheckStatus.SECTION_GONE:
@@ -993,25 +1139,34 @@ class SeatSniper:
             summary.record(CheckStatus.SECTION_GONE)
             runtime_state.note_valid_response()
             runtime_state.clear_failures()
-            if self.mark_section_gone(course, tracks):
+            if self.mark_section_gone(tracks):
                 summary.sections_delisted += 1
             return
 
-        self._note_call_failed(
-            result.status, f"CRN {course.crn} ({course.course_code}): {result.detail}", summary
-        )
+        if result.status is CheckStatus.INCONCLUSIVE:
+            # Banner answered, but not with proof either way: neither a
+            # reading nor a miss, and no sign of trouble with Banner or with
+            # us, so the course stays exactly as it was and nothing counts
+            # toward the breaker or the systemic guard.
+            summary.record(CheckStatus.INCONCLUSIVE)
+            logger.warning("%s: CRN lookup inconclusive, changing nothing - %s", label, result.detail)
+            return
 
-    def check_one_course(
-        self, course: Course, tracks: Sequence[Track], summary: SweepSummary
-    ) -> SeatCheckResult:
-        """Look one course up by CRN (paced per request) and apply the result."""
+        self._note_call_failed(result.status, f"{label}: {result.detail}", summary)
+
+    def check_one_course(self, tracks: List[Track], summary: SweepSummary) -> Optional[SeatCheckResult]:
+        """Look the course these tracks follow up by CRN (paced per request)
+        and apply the result. Returns None, without asking Banner, if nobody
+        tracks the course any more."""
+        course = self._live_course(tracks)
+        if course is None:
+            return None
+        label = f"CRN {course.crn} ({course.course_code})"
         result = self.check_seat_availability(course.crn, course.term_code)
-        self._apply_single_result(course, tracks, result, summary)
+        self._apply_single_result(tracks, label, result, summary)
         return result
 
-    def _record_listing_miss(
-        self, course: Course, tracks: Sequence[Track], summary: SweepSummary
-    ) -> None:
+    def _record_listing_miss(self, tracks: List[Track], summary: SweepSummary) -> None:
         """A complete listing of the course's group did not contain it.
 
         That counts toward the cancellation streak. The miss that would
@@ -1019,6 +1174,9 @@ class SeatSniper:
         CRN lookup first: if Banner still has the CRN under another subject
         or number, the lookup reads it, re-files it, and resets the streak.
         """
+        course = self._live_course(tracks)
+        if course is None:
+            return
         threshold = max(1, settings.SNIPER_SECTION_GONE_THRESHOLD)
         if course.is_listed and (course.section_gone_streak or 0) + 1 >= threshold:
             logger.warning(
@@ -1026,9 +1184,9 @@ class SeatSniper:
                 "by CRN before treating it as cancelled.",
                 course.crn, course.course_code,
             )
-            self.check_one_course(course, tracks, summary)
+            self.check_one_course(tracks, summary)
             return
-        if self.mark_section_gone(course, tracks):
+        if self.mark_section_gone(tracks):
             summary.sections_delisted += 1
 
     # --- Sweeps -----------------------------------------------------------
@@ -1053,13 +1211,9 @@ class SeatSniper:
             if key in self._fast_checked:
                 continue
             self._fast_checked.add(key)
-            tracks = candidates[key]
-            course = tracks[0].course
-            logger.info(
-                "CRN %s (%s): newly tracked, checking it now.", course.crn, course.course_code,
-            )
-            self.check_one_course(course, tracks, summary)
-            checked += 1
+            logger.info("CRN %s (term %s): newly tracked, checking it now.", key[1], key[0])
+            if self.check_one_course(candidates[key], summary) is not None:
+                checked += 1
         return checked
 
     def _between_calls(self, summary: SweepSummary, stop_event: Optional[threading.Event]) -> None:
@@ -1082,6 +1236,9 @@ class SeatSniper:
         the listing turned out complete - count the tracked sections it lacked.
         """
         term = group.term_code
+        # Re-read every tracked course first, so tracks deleted or paused
+        # since the sweep (or the last group) began drop out.
+        self._refresh_tracked(crn_tracks)
         covered = []
         for key, tracks in crn_tracks.items():
             parts = split_course_code(tracks[0].course.course_code)
@@ -1131,9 +1288,12 @@ class SeatSniper:
 
                 for section in parsed.sections:
                     seen.add(section.crn)
-                    tracks = crn_tracks.get((term, section.crn))
+                    key = (term, section.crn)
+                    tracks = crn_tracks.get(key)
                     if tracks:
-                        self.apply_reading(tracks[0].course, tracks, section, summary)
+                        self.apply_reading(tracks, section, summary)
+                        if not tracks:
+                            del crn_tracks[key]
 
                 self._between_calls(summary, stop_event)
                 if self._should_stop(summary, stop_event):
@@ -1171,10 +1331,12 @@ class SeatSniper:
 
         summary.complete_groups += 1
         for key in sorted(covered):
-            if key[1] in seen or key in summary.refreshed:
+            tracks = crn_tracks.get(key)
+            if not tracks or key[1] in seen or key in summary.refreshed:
                 continue
-            tracks = crn_tracks[key]
-            self._record_listing_miss(tracks[0].course, tracks, summary)
+            self._record_listing_miss(tracks, summary)
+            if not tracks:
+                del crn_tracks[key]
             if self._should_stop(summary, stop_event):
                 break
 
@@ -1231,6 +1393,8 @@ class SeatSniper:
 
         courses = [tracks[0].course for _, tracks in sorted(crn_tracks.items())]
         plan, unplannable = plan_for_courses(self.db, courses)
+        # Keys, not Course objects: a course can be deleted before its turn.
+        unplannable_keys = [(course.term_code, course.crn) for course in unplannable]
         summary.planned_groups = len(plan.groups)
         summary.planned_requests = plan.estimated_requests + 2 * len(unplannable)
         logger.info(
@@ -1246,10 +1410,12 @@ class SeatSniper:
             self.run_fast_lane(summary, stop_event)
             self._next_poll = clock() + max(1, settings.SNIPER_NEW_TRACK_POLL_SECONDS)
 
-        for course in unplannable:
+        for key in unplannable_keys:
             if self._should_stop(summary, stop_event):
                 break
-            self.check_one_course(course, crn_tracks[(course.term_code, course.crn)], summary)
+            tracks = crn_tracks.get(key)
+            if tracks:
+                self.check_one_course(tracks, summary)
 
         for group in plan.groups:
             if self._should_stop(summary, stop_event):
@@ -1413,6 +1579,9 @@ class SeatSniper:
             detail += f", {summary.sections_delisted} section(s) delisted"
         if summary.sections_relisted:
             detail += f", {summary.sections_relisted} section(s) relisted"
+        inconclusive = summary.status_counts.get(CheckStatus.INCONCLUSIVE, 0)
+        if inconclusive:
+            detail += f", {inconclusive} inconclusive CRN lookup(s)"
 
         # The failure mode that hid the 2026-08-25 outage: zero successful
         # reads with courses to check looked exactly like a normal cycle in the
@@ -1428,7 +1597,8 @@ class SeatSniper:
             )
             return
 
-        failures = summary.attempted - summary.calls_ok - summary.status_counts.get(CheckStatus.SECTION_GONE, 0)
+        answered = summary.status_counts.get(CheckStatus.SECTION_GONE, 0) + inconclusive
+        failures = summary.attempted - summary.calls_ok - answered
         if failures or summary.breaker_tripped or summary.systemic_failure:
             logger.warning("%s finished with %d failed call(s): %s", label, failures, detail)
         else:

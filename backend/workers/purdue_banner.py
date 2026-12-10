@@ -52,6 +52,13 @@ class CheckStatus(str, Enum):
     made the 2026-08-25 outage silent for 24 hours, and collapsing
     SECTION_GONE into PARSE_FAILED is what kept four cancelled sections
     silently unwatched for up to 21 days.
+
+    INCONCLUSIVE means every request was answered and understood, but the
+    answers did not add up to proof either way: a CRN lookup whose keyword
+    matched other sections, and whose pages came back short of totalCount,
+    shifted between pages, or spanned two sessions. It is neither a reading
+    nor a cancellation, and nothing is wrong with Banner or with us, so it
+    counts toward no streak, breaker or systemic guard.
     """
 
     OK = "ok"
@@ -59,6 +66,7 @@ class CheckStatus(str, Enum):
     NETWORK_ERROR = "network_error"
     PARSE_FAILED = "parse_failed"
     SECTION_GONE = "section_gone"
+    INCONCLUSIVE = "inconclusive"
 
 
 # Banner's idle timeout is 30 minutes. Re-initialising a little early costs one
@@ -69,6 +77,12 @@ SESSION_MAX_AGE_SECONDS = 25 * 60
 # so the 25-minute renewal does not land halfway through it. A listing whose
 # pages came from two sessions is still read, but cannot prove a section gone.
 LISTING_SESSION_HEADROOM_SECONDS = 5 * 60
+
+# A CRN lookup reads at most this many pages of its keyword's matches (2,000
+# rows at Banner's 500-row page size). A five-digit keyword matches one CRN
+# and a few course numbers - 35 rows for 16400 - so this only bounds a
+# pathological answer, which is then inconclusive rather than unbounded.
+GET_SECTION_MAX_PAGES = 4
 
 # Status codes that mean "stop asking for a while". 403 is how F5 ASM rejects
 # a request it has decided to block.
@@ -349,6 +363,18 @@ def looks_like_f5_rejection(body: str) -> bool:
 
 
 @dataclass
+class _KeywordScan:
+    """What one pass over a CRN's keyword search found."""
+
+    # The CRN's own raw row, if any page had it.
+    match: Optional[Dict] = None
+    # totalCount, if every page agreed on it.
+    total: Optional[int] = None
+    # Why the pages do not prove the CRN absent; empty when they do.
+    problem: str = ""
+
+
+@dataclass
 class _TermSession:
     http: requests.Session
     session_id: str
@@ -565,47 +591,99 @@ class BannerClient:
         except ValueError as exc:
             raise BannerError(CheckStatus.PARSE_FAILED, f"getTerms: {exc}") from exc
 
-    def get_section(self, term_code: str, crn: str) -> BannerResult:
-        """Look one CRN up. Never raises for Banner-side problems."""
+    def get_section(self, term_code: str, crn: str, page_size: int = BANNER_PAGE_SIZE) -> BannerResult:
+        """Look one CRN up. Never raises for Banner-side problems.
+
+        Banner ignores txt_crn, so this is a keyword search, and the keyword
+        matches course numbers and titles too: on 2026-12-10 CRN 16400 (NUTR
+        30300) came back 33rd of 35, behind every CM and ME 16400 section.
+        So the lookup pages until it reads the CRN or runs out of matches,
+        and reports SECTION_GONE only on proof: a valid session answering
+        totalCount 0, or one session serving every one of totalCount distinct
+        rows without the CRN, on a fresh session (stale search state looks
+        exactly like that). Anything short of proof is INCONCLUSIVE.
+        """
         crn = str(crn).strip()
         try:
             for attempt in (1, 2):
-                payload = self._search(
-                    term_code, {"txt_keywordlike": crn}, page_offset=0, page_size=10,
-                )
-                rows = payload.get("data") or []
-                match = None
-                for row in rows:
-                    if isinstance(row, dict) and str(row.get("courseReferenceNumber", "")).strip() == crn:
-                        match = row
-                        break
+                scan = self._scan_keyword(term_code, crn, page_size)
 
-                if match is not None:
+                if scan.match is not None:
                     try:
-                        section = parse_section(match)
+                        section = parse_section(scan.match)
                     except ValueError as exc:
                         return BannerResult(CheckStatus.PARSE_FAILED, detail=f"CRN {crn}: {exc}")
                     return BannerResult(CheckStatus.OK, section=section)
 
-                if not rows and payload.get("totalCount") == 0:
+                if not scan.problem and scan.total == 0:
                     return BannerResult(
                         CheckStatus.SECTION_GONE,
                         detail=f"no section {crn} in term {term_code} (valid session)",
                     )
 
-                # Rows came back but none is ours. A keyword can match a title,
-                # but this is also what stale search state looks like, so start
-                # a clean session once before believing it.
+                # Other sections, or a partial answer. Start a clean session
+                # once before believing either.
                 self._drop_session(term_code)
                 if attempt == 2:
+                    if scan.problem:
+                        return BannerResult(
+                            CheckStatus.INCONCLUSIVE,
+                            detail=f"keyword search for {crn} proves nothing: {scan.problem}",
+                        )
                     return BannerResult(
                         CheckStatus.SECTION_GONE,
-                        detail=f"keyword search for {crn} returned {len(rows)} other section(s)",
+                        detail=(
+                            f"keyword search for {crn} returned all {scan.total} matching "
+                            f"section(s), none of them CRN {crn}"
+                        ),
                     )
         except BannerError as exc:
             return BannerResult(exc.status, detail=exc.detail)
 
         raise AssertionError("unreachable")
+
+    def _scan_keyword(self, term_code: str, crn: str, page_size: int) -> "_KeywordScan":
+        """Page a CRN's keyword search until the CRN turns up or the matches
+        run out, noting anything that keeps the pages from proving absence.
+
+        Raises BannerError if a page fails outright.
+        """
+        scan = _KeywordScan()
+        totals = set()
+        sessions = set()
+        crns = []
+        offset = 0
+        for _ in range(GET_SECTION_MAX_PAGES):
+            payload = self._search(
+                term_code, {"txt_keywordlike": crn}, page_offset=offset, page_size=page_size,
+            )
+            sessions.add(self._sessions[term_code].session_id)
+            total = payload["totalCount"]
+            totals.add(total)
+            rows = payload.get("data") or []
+            for row in rows:
+                if row_crn(row) == crn:
+                    scan.match = row
+                    return scan
+            crns.extend(row_crn(row) for row in rows)
+            offset += len(rows)
+            if not rows or offset >= total:
+                break
+        else:
+            scan.problem = f"more than {GET_SECTION_MAX_PAGES} pages of matches"
+            return scan
+
+        scan.total = next(iter(totals)) if len(totals) == 1 else None
+        readable = {c for c in crns if c is not None}
+        if len(sessions) > 1:
+            scan.problem = "the session was re-initialised mid-search"
+        elif scan.total is None:
+            scan.problem = f"totalCount changed mid-search ({sorted(totals)})"
+        elif len(crns) != scan.total:
+            scan.problem = f"read {len(crns)} of {scan.total} matching sections"
+        elif len(readable) != len(crns):
+            scan.problem = f"{len(crns)} rows but {len(readable)} distinct readable CRNs"
+        return scan
 
     def iter_listing_pages(
         self,

@@ -9,6 +9,7 @@ import copy
 import pytest
 import requests
 
+from workers import purdue_banner
 from workers.purdue_banner import (
     LISTING_SESSION_HEADROOM_SECONDS,
     SESSION_MAX_AGE_SECONDS,
@@ -183,6 +184,181 @@ def test_other_sections_twice_is_section_gone():
     other = search_payload([section_row("11111")])
     fake = FakeBanner(search=[other, other])
     assert make_client(fake).get_section("202720", "13117").status is CheckStatus.SECTION_GONE
+
+
+# --- A keyword that also matches course numbers ---------------------------
+#
+# Banner ignores txt_crn, so a CRN is looked up with txt_keywordlike, and the
+# keyword also matches course numbers. On 2026-12-10 the lookup for CRN 16400
+# (NUTR 30300 Y05, Fall 2026) answered totalCount 35: CM, ME and THTR 16400
+# sections, with the real CRN 33rd. Reading only the first 10 rows reported a
+# live section cancelled and emailed its tracker.
+
+def keyword_16400_catalog():
+    return load_json("keyword_16400_202710.json")["data"]
+
+
+def test_real_keyword_response_for_a_crn_that_is_also_a_course_number():
+    page = load_json("keyword_16400_202710.json")
+
+    assert page["totalCount"] == len(page["data"]) == 35
+    crns = [row["courseReferenceNumber"] for row in page["data"]]
+    assert crns.index("16400") == 32
+    assert all(row["courseNumber"] == "16400" for row in page["data"][:10])
+
+
+def test_a_crn_past_the_first_ten_keyword_matches_is_found():
+    fake = CatalogBanner(keyword_16400_catalog())
+
+    result = make_client(fake).get_section("202710", "16400")
+
+    assert result.status is CheckStatus.OK
+    assert result.section.crn == "16400"
+    assert result.section.course_code == "NUTR 30300"
+    assert result.section.title == "Essentials Of Nutrition"
+    assert [p["pageMaxSize"] for p in fake.searches] == [500], "one page, one request"
+
+
+def test_a_crn_on_a_later_page_is_found():
+    fake = CatalogBanner(keyword_16400_catalog())
+
+    result = make_client(fake).get_section("202710", "16400", page_size=10)
+
+    assert result.status is CheckStatus.OK
+    assert [int(p["pageOffset"]) for p in fake.searches] == [0, 10, 20, 30]
+
+
+def test_a_crn_missing_from_every_page_of_a_complete_answer_is_section_gone():
+    fake = CatalogBanner(missing_16400())
+
+    result = make_client(fake).get_section("202710", "16400", page_size=10)
+
+    assert result.status is CheckStatus.SECTION_GONE
+    assert "34" in result.detail
+    # Every page, twice: once more on a fresh session before believing it.
+    assert [int(p["pageOffset"]) for p in fake.searches] == [0, 10, 20, 30] * 2
+    assert fake.paths().count("/ssb/term/search") == 2
+
+
+def missing_16400():
+    """The 34 other matches, with NUTR's row gone."""
+    return [r for r in keyword_16400_catalog() if r["courseReferenceNumber"] != "16400"]
+
+
+def test_a_page_that_comes_back_short_is_inconclusive():
+    """Rows stop before totalCount: proof of nothing."""
+    rows = missing_16400()
+    page0 = search_payload(rows[:10], total=34)
+    early_end = search_payload([], total=34)
+    fake = FakeBanner(search=[page0, early_end, page0, early_end])
+
+    result = make_client(fake).get_section("202710", "16400", page_size=10)
+
+    assert result.status is CheckStatus.INCONCLUSIVE
+    assert "10 of 34" in result.detail
+
+
+def test_a_total_count_that_changes_mid_paging_is_inconclusive():
+    rows = missing_16400()
+    answers = [search_payload(rows[:10], total=34), search_payload(rows[10:20], total=33),
+               search_payload(rows[20:30], total=33), search_payload(rows[30:33], total=33)]
+    fake = FakeBanner(search=answers * 2)
+
+    result = make_client(fake).get_section("202710", "16400", page_size=10)
+
+    assert result.status is CheckStatus.INCONCLUSIVE
+    assert "totalCount" in result.detail
+
+
+def test_a_repeated_row_is_inconclusive():
+    """The answer shifted under us: a row twice means another was never seen."""
+    rows = missing_16400()
+    answers = [search_payload(rows[:10], total=34), search_payload(rows[5:15], total=34),
+               search_payload(rows[15:25], total=34), search_payload(rows[25:34], total=34)]
+    fake = FakeBanner(search=answers * 2)
+
+    result = make_client(fake).get_section("202710", "16400", page_size=10)
+
+    assert result.status is CheckStatus.INCONCLUSIVE
+
+
+def test_a_session_lost_mid_paging_is_inconclusive():
+    """Pages from two sessions are not one consistent answer."""
+    fake = CatalogBanner(missing_16400())
+    pages_served = []
+
+    def expire_after_first_page(params):
+        pages_served.append(int(params["pageOffset"]))
+        # The second page of each attempt finds its session gone.
+        if len(pages_served) in (2, 7):
+            fake.expire_sessions()
+        return None
+
+    fake.faults.append(expire_after_first_page)
+
+    result = make_client(fake).get_section("202710", "16400", page_size=10)
+
+    assert result.status is CheckStatus.INCONCLUSIVE
+    assert "session" in result.detail
+
+
+def test_a_session_lost_mid_paging_still_finds_a_crn_it_reads():
+    """Reading the CRN itself is proof enough, whichever session served it."""
+    fake = CatalogBanner(keyword_16400_catalog())
+    served = []
+
+    def expire_once(params):
+        served.append(1)
+        if len(served) == 2:
+            fake.expire_sessions()
+        return None
+
+    fake.faults.append(expire_once)
+
+    result = make_client(fake).get_section("202710", "16400", page_size=10)
+
+    assert result.status is CheckStatus.OK
+
+
+def test_a_first_attempt_that_is_inconclusive_retries_on_a_fresh_session():
+    rows = missing_16400()
+    fake = FakeBanner(search=[
+        search_payload(rows[:10], total=34), search_payload([], total=34),
+        search_payload(rows, total=34),
+    ])
+
+    result = make_client(fake).get_section("202710", "16400")
+
+    assert result.status is CheckStatus.SECTION_GONE
+    assert fake.paths().count("/ssb/term/search") == 2
+
+
+def test_rows_with_a_zero_total_count_are_inconclusive():
+    inconsistent = search_payload([section_row("11111")], total=0)
+    fake = FakeBanner(search=[inconsistent, inconsistent])
+
+    assert make_client(fake).get_section("202720", "13117").status is CheckStatus.INCONCLUSIVE
+
+
+def test_a_lookup_with_too_many_pages_of_matches_is_inconclusive(monkeypatch):
+    monkeypatch.setattr(purdue_banner, "GET_SECTION_MAX_PAGES", 3)
+    fake = CatalogBanner(missing_16400())
+
+    result = make_client(fake).get_section("202710", "16400", page_size=10)
+
+    assert result.status is CheckStatus.INCONCLUSIVE
+    assert "more than 3 pages" in result.detail
+    assert len(fake.searches) == 6, "three pages per attempt, no more"
+
+
+def test_a_failed_later_page_keeps_its_classification():
+    """A throttle on page two is a throttle, not an inconclusive answer."""
+    rows = missing_16400()
+    fake = FakeBanner(search=[search_payload(rows[:10], total=34), FakeResponse(429, "")])
+
+    result = make_client(fake).get_section("202710", "16400", page_size=10)
+
+    assert result.status is CheckStatus.BLOCKED
 
 
 @pytest.mark.parametrize("status_code", [403, 429, 503])
